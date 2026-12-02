@@ -340,10 +340,12 @@ export default function VisorMapa({
 
         {mostrarEtiquetasActivas && secciones.map((seccion) => {
           const centro = obtenerCentroPoligono(seccion.coordenadas);
-          const completadas = edificios.filter(e => e.seccion_id === seccion.id && e.estado === 'completado').length;
-          const total = edificios.filter(e => e.seccion_id === seccion.id && e.estado !== 'no_responde').length;
-          const porcentaje = total > 0 ? Math.round((completadas / total) * 100) : (seccion.estado === 'completado' ? 100 : 0);
-          const colorClase = porcentaje === 100 ? 'bg-emerald-500' : 'bg-orange-500';
+          const puntosValidos = edificios.filter(e => e.seccion_id === seccion.id && e.estado !== 'no_responde');
+          const completadas = puntosValidos.filter(e => e.estado === 'completado').length;
+          const estaCompleto = puntosValidos.length > 0
+            ? completadas === puntosValidos.length
+            : seccion.estado === 'completado';
+          const colorClase = estaCompleto ? 'bg-emerald-500' : 'bg-orange-500';
 
           return (
             <Marker key={`label-${seccion.id}`} longitude={centro[1]} latitude={centro[0]} anchor="center">

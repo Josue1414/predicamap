@@ -20,6 +20,7 @@ export default function VistaLogin() {
   const [rolInvitado, setRolInvitado] = useState(null);
   const [congregacionInvitadaId, setCongregacionInvitadaId] = useState(null);
   const [requiereNuevaCongregacion, setRequiereNuevaCongregacion] = useState(false);
+  const [tokenNuevaCongregacion, setTokenNuevaCongregacion] = useState(null);
 
   const [mostrarInputLink, setMostrarInputLink] = useState(false);
   const [linkPublicador, setLinkPublicador] = useState('');
@@ -39,14 +40,23 @@ export default function VistaLogin() {
     if (key) {
       try {
         const decoded = JSON.parse(decodeURIComponent(atob(key))); 
+        if (decoded.nc === 1) {
+          if (typeof decoded.t !== 'string' || !decoded.t) {
+            throw new Error('Esta invitación para crear una congregación ya no es válida. Solicita un enlace nuevo.');
+          }
+          setRolInvitado('Administrador');
+          setTokenNuevaCongregacion(decoded.t);
+          setRequiereNuevaCongregacion(true);
+          setEsRegistro(true);
+          return;
+        }
         if (decoded.r) {
           setRolInvitado(decoded.r);
           setEsRegistro(true); 
         }
         if (decoded.c) setCongregacionInvitadaId(decoded.c);
-        if (decoded.nc === 1) setRequiereNuevaCongregacion(true);
       } catch (error) {
-        mostrarAlerta("Enlace inválido", "El enlace de invitación está corrupto o es inválido.", "danger");
+        mostrarAlerta("Enlace inválido", error.message || "El enlace de invitación está corrupto o es inválido.", "danger");
       }
     }
   }, [mostrarAlerta]);
@@ -78,6 +88,7 @@ export default function VistaLogin() {
     if (esRecuperacion) return manejarRecuperacion(evento);
 
     setCargando(true);
+    let tituloError = 'Atención';
 
     try {
       if (esRegistro) {
@@ -100,6 +111,13 @@ export default function VistaLogin() {
           rol: rolInvitado || 'Publicador',
         };
 
+        if (requiereNuevaCongregacion) {
+          if (!tokenNuevaCongregacion) {
+            throw new Error('Esta invitación para crear una congregación no es válida. Solicita un enlace nuevo.');
+          }
+          metadatosAuth.invitacion_nueva_congregacion = tokenNuevaCongregacion;
+        }
+
         if (congregacionInvitadaId) {
           metadatosAuth.congregacion_id = congregacionInvitadaId;
         }
@@ -113,7 +131,17 @@ export default function VistaLogin() {
           }
         });
         
-        if (error) throw error;
+        if (error) {
+          if (requiereNuevaCongregacion) {
+            console.error('Error al usar la invitación de nueva congregación:', error);
+            tituloError = 'Enlace de invitación no disponible';
+            throw new Error(
+              'No se pudo completar el registro porque este enlace ya fue utilizado o no está disponible. ' +
+              'Para más información, contacta a hola.predicamap@gmail.com.'
+            );
+          }
+          throw error;
+        }
 
         // VALIDACIÓN DE CORREO EXISTENTE
         if (data?.user?.identities?.length === 0) {
@@ -142,7 +170,14 @@ export default function VistaLogin() {
         }
       }
     } catch (error) {
-      mostrarAlerta("Atención", error.message, "danger");
+      const mensaje = typeof error?.message === 'string' && error.message.trim()
+        ? error.message
+        : 'No se pudo completar la operación. Inténtalo de nuevo.';
+      if (esRegistro && !rolInvitado && mensaje === 'Database error saving new user') {
+        mostrarAlerta("Atención", 'Para crear una cuenta necesitas un enlace de invitación válido.', "danger");
+      } else {
+        mostrarAlerta(tituloError, mensaje, "danger");
+      }
     } finally {
       setCargando(false);
     }

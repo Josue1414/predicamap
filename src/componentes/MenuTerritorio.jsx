@@ -33,7 +33,7 @@ export default function MenuTerritorio({
       const { data } = await supabase
         .from('logs_actividad')
         .select('creado_en')
-        .eq('accion', 'Territorio Completado')
+        .in('accion', ['Territorio Completado', 'Territorio Completado Automáticamente'])
         .ilike('detalles', `%${territorio.nombre}%`)
         .order('creado_en', { ascending: false });
 

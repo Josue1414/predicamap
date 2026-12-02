@@ -1,6 +1,7 @@
 // src/componentes/menu-lateral/SeccionMiProgreso.jsx
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronRight, AlertCircle, Download, Upload, ChevronLeft, Info, FileText } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ChevronRight, AlertCircle, Download, Upload, ChevronLeft, Info, FileText, X } from 'lucide-react';
 import useGestorProgreso from '../../hooks/modulos/useGestorProgreso';
 import VentanaFlotante from '../VentanaFlotante';
 
@@ -35,7 +36,7 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
   const {
     metaMensual, metaAnual, registrosDiarios, horasTotalesAño, diasHastaAgosto,
     horasMesActual, estudiosMesActual, horasAcumuladasPrevias,
-    setHorasExactasHoy, setEstudiosHoy, actualizarMetas, fechaHoyStr,
+    setHorasExactasHoy, agregarMinutosHoy, setEstudiosHoy, actualizarMetas, fechaHoyStr,
     exportarProgreso, importarProgreso, animalesDesbloqueados // ★ EXTRAEMOS LOS ANIMALITOS
   } = useGestorProgreso();
 
@@ -47,9 +48,15 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
 
   // ESTADOS PARA EDICIÓN Y GUARDADO
   const horasHoy = registrosDiarios[fechaHoyStr]?.horas || 0;
-  const [horasBorrador, setHorasBorrador] = useState(0);
-  const [minutosBorrador, setMinutosBorrador] = useState(0);
+  const [horasBorrador, setHorasBorrador] = useState('');
+  const [minutosBorrador, setMinutosBorrador] = useState('');
   const [mostrarExito, setMostrarExito] = useState(false);
+  const [modoEdicionTiempo, setModoEdicionTiempo] = useState(false);
+  const [mostrarAyudaTiempo, setMostrarAyudaTiempo] = useState(false);
+  const [errorTiempo, setErrorTiempo] = useState('');
+  const minutosRegistradosHoy = Math.round(horasHoy * 60);
+  const horasCapturadas = horasBorrador === '' ? 0 : Number(horasBorrador);
+  const minutosCapturados = minutosBorrador === '' ? 0 : Number(minutosBorrador);
 
   const fechaActual = new Date();
   const diaActual = fechaActual.getDate();
@@ -72,14 +79,30 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
   const progresoPorcentaje = Math.min(progresoReal, 100);
 
   const estaAbierta = acordeonActivo === 'progreso';
+  const cerrarProgreso = () => {
+    setMostrarAyudaTiempo(false);
+    alternarAcordeon('progreso');
+  };
 
-  // Sincronizar el borrador cuando se abre el panel o cambia de día
+  // El modo de edición carga el total del día; el modo normal empieza una nueva sesión.
   useEffect(() => {
-    if (estaAbierta) {
-      setHorasBorrador(Math.floor(horasHoy));
-      setMinutosBorrador(horasHoy - Math.floor(horasHoy));
+    if (estaAbierta && !modoEdicionTiempo) {
+      setHorasBorrador('');
+      setMinutosBorrador('');
+      setErrorTiempo('');
     }
-  }, [horasHoy, estaAbierta]);
+  }, [estaAbierta, modoEdicionTiempo]);
+
+  useEffect(() => {
+    if (!mostrarAyudaTiempo) return undefined;
+
+    const manejarEscape = (evento) => {
+      if (evento.key === 'Escape') setMostrarAyudaTiempo(false);
+    };
+
+    window.addEventListener('keydown', manejarEscape);
+    return () => window.removeEventListener('keydown', manejarEscape);
+  }, [mostrarAyudaTiempo]);
 
   useEffect(() => {
     let categoria = 'inicio';
@@ -114,9 +137,48 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
   };
 
   const manejarGuardar = () => {
-    setHorasExactasHoy(horasBorrador + minutosBorrador);
+    if (!Number.isInteger(horasCapturadas) || !Number.isInteger(minutosCapturados)
+      || horasCapturadas < 0 || horasCapturadas > 24 || minutosCapturados < 0 || minutosCapturados > 59) {
+      setErrorTiempo('Ingresa horas enteras y minutos entre 0 y 59.');
+      return;
+    }
+
+    const totalMinutosCapturados = horasCapturadas * 60 + minutosCapturados;
+    if (modoEdicionTiempo) {
+      if (totalMinutosCapturados > 24 * 60) {
+        setErrorTiempo('El total diario no puede superar 24 horas.');
+        return;
+      }
+      setHorasExactasHoy(totalMinutosCapturados / 60);
+      setModoEdicionTiempo(false);
+    } else {
+      if (totalMinutosCapturados === 0) {
+        setErrorTiempo('Ingresa al menos un minuto para guardar.');
+        return;
+      }
+      if (!agregarMinutosHoy(totalMinutosCapturados)) {
+        setErrorTiempo('El tiempo acumulado del día no puede superar 24 horas.');
+        return;
+      }
+    }
+
+    setHorasBorrador('');
+    setMinutosBorrador('');
+    setErrorTiempo('');
     setMostrarExito(true);
     setTimeout(() => setMostrarExito(false), 2000);
+  };
+
+  const manejarEdicionTiempo = () => {
+    if (modoEdicionTiempo) {
+      setModoEdicionTiempo(false);
+      return;
+    }
+
+    setHorasBorrador(String(Math.floor(minutosRegistradosHoy / 60)));
+    setMinutosBorrador(String(minutosRegistradosHoy % 60));
+    setErrorTiempo('');
+    setModoEdicionTiempo(true);
   };
 
   const renderizarIcono = () => {
@@ -140,7 +202,7 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
 
       <VentanaFlotante
         abierta={estaAbierta}
-        alCerrar={() => alternarAcordeon('progreso')}
+        alCerrar={cerrarProgreso}
         titulo="Mi Progreso Mensual"
       >
         <div className="flex flex-col h-full">
@@ -199,37 +261,92 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
                 <div className={`h-full transition-all duration-1000 ease-out ${esPrecursor ? 'bg-gradient-to-r from-amber-400 to-yellow-500' : 'bg-gradient-to-r from-indigo-500 to-purple-500'}`} style={{ width: `${progresoPorcentaje}%` }} />
               </div>
 
-              {/* CONTROLES PARA AÑADIR/EDITAR TIEMPO */}
+              {/* CONTROLES PARA AÑADIR O CORREGIR EL TIEMPO DEL DÍA */}
               <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 mb-4 flex flex-col items-center">
                 <div className="flex items-center justify-between w-full mb-4">
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Añadir / Editar hoy</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                      {modoEdicionTiempo ? 'Editar total de hoy' : 'Añadir tiempo hoy'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setMostrarAyudaTiempo(true)}
+                      className="min-w-11 min-h-11 rounded-full border-2 border-indigo-300 dark:border-indigo-700 text-indigo-600 dark:text-indigo-400 text-base font-black leading-none hover:bg-indigo-50 dark:hover:bg-indigo-900/40"
+                      aria-label="Cómo funciona el registro de tiempo"
+                      title="Cómo funciona el registro de tiempo"
+                    >
+                      ?
+                    </button>
+                  </div>
                   <span className="text-[10px] font-bold text-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 px-2 py-1 rounded-md">Máx 24h</span>
                 </div>
+
+                <div className="w-full flex flex-col items-stretch gap-3 mb-6">
+                  <span className="text-xs text-slate-600 dark:text-slate-300">
+                    Guardado hoy: <strong className="font-black">{formatearTiempoTexto(horasHoy)}</strong>
+                  </span>
+                  {minutosRegistradosHoy > 0 && (
+                    <button
+                      type="button"
+                      onClick={manejarEdicionTiempo}
+                      className="min-h-12 w-full rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-950 px-4 py-3 text-sm font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 active:scale-[0.99] transition"
+                    >
+                      {modoEdicionTiempo ? 'Cancelar edición' : 'Editar tiempo guardado de hoy'}
+                    </button>
+                  )}
+                </div>
                 
-                <div className="flex items-center justify-center gap-4 w-full mb-4">
-                  <button onClick={() => setHorasBorrador(Math.max(0, horasBorrador - 1))} className="w-12 h-12 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-black text-xl flex items-center justify-center hover:bg-slate-300 transition-colors">-</button>
+                <div className="flex items-center justify-center gap-5 w-full mb-5">
+                  <button onClick={() => setHorasBorrador(String(Math.max(0, horasCapturadas - 1)))} aria-label="Restar una hora" className="w-14 h-14 shrink-0 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-black text-xl flex items-center justify-center hover:bg-slate-300 transition-colors">-</button>
                   
                   <div className="flex-1 text-center bg-white dark:bg-slate-950 py-3 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
                     <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400 leading-none">
-                      {horasBorrador}:{Math.round(minutosBorrador * 60).toString().padStart(2, '0')} hrs
+                      {horasCapturadas}:{String(minutosCapturados).padStart(2, '0')} hrs
                     </div>
                   </div>
                   
-                  <button onClick={() => setHorasBorrador(Math.min(24, horasBorrador + 1))} className="w-12 h-12 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-black text-xl flex items-center justify-center hover:bg-slate-300 transition-colors">+</button>
+                  <button onClick={() => setHorasBorrador(String(Math.min(24, horasCapturadas + 1)))} aria-label="Añadir una hora" className="w-14 h-14 shrink-0 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-black text-xl flex items-center justify-center hover:bg-slate-300 transition-colors">+</button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 w-full mb-4">
+                  <label className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                    Horas
+                    <input
+                      type="number"
+                      min="0"
+                      max="24"
+                      step="1"
+                      value={horasBorrador}
+                      onChange={(e) => setHorasBorrador(e.target.value)}
+                      className="mt-1 min-h-12 w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-base font-bold text-slate-700 dark:text-slate-200"
+                    />
+                  </label>
+                  <label className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                    Minutos
+                    <input
+                      type="number"
+                      min="0"
+                      max="59"
+                      step="1"
+                      value={minutosBorrador}
+                      onChange={(e) => setMinutosBorrador(e.target.value)}
+                      className="mt-1 min-h-12 w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-base font-bold text-slate-700 dark:text-slate-200"
+                    />
+                  </label>
                 </div>
 
                 <div className="w-full bg-white dark:bg-slate-950 rounded-xl p-1.5 border border-slate-200 dark:border-slate-700 flex gap-1 mb-4">
                   {[
                     { valor: 0, label: '00m' },
-                    { valor: 0.25, label: '15m' },
-                    { valor: 0.5, label: '30m' },
-                    { valor: 0.75, label: '45m' }
+                    { valor: 15, label: '15m' },
+                    { valor: 30, label: '30m' },
+                    { valor: 45, label: '45m' }
                   ].map((opcion) => {
-                    const seleccionado = minutosBorrador === opcion.valor;
+                    const seleccionado = minutosCapturados === opcion.valor;
                     return (
                       <button
                         key={opcion.label}
-                        onClick={() => setMinutosBorrador(opcion.valor)}
+                        onClick={() => setMinutosBorrador(String(opcion.valor))}
                         className={`flex-1 py-2 text-xs font-bold rounded-lg transition-colors ${seleccionado ? 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900'}`}
                       >
                         {opcion.label}
@@ -238,11 +355,13 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
                   })}
                 </div>
 
+                {errorTiempo && <p role="alert" className="w-full mb-3 text-xs font-bold text-rose-600 dark:text-rose-400">{errorTiempo}</p>}
+
                 <button 
                   onClick={manejarGuardar}
                   className={`w-full py-3 rounded-xl font-bold text-white shadow-lg transition-all flex items-center justify-center gap-2 ${mostrarExito ? 'bg-emerald-500 hover:bg-emerald-400 shadow-emerald-500/30' : 'bg-indigo-600 hover:bg-indigo-500 shadow-indigo-600/30 active:scale-95'}`}
                 >
-                  {mostrarExito ? '¡Guardado! ✅' : '💾 Guardar Registro'}
+                  {mostrarExito ? '¡Guardado! ✅' : modoEdicionTiempo ? '💾 Guardar corrección' : '💾 Añadir al registro de hoy'}
                 </button>
               </div>
 
@@ -390,6 +509,41 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
           </div>
         </div>
       </VentanaFlotante>
+      {estaAbierta && mostrarAyudaTiempo && createPortal(
+        <div
+          className="fixed inset-0 z-[6000] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          onClick={() => setMostrarAyudaTiempo(false)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ayuda-registro-tiempo-titulo"
+            className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-2xl sm:p-6"
+            onClick={(evento) => evento.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 id="ayuda-registro-tiempo-titulo" className="text-lg font-black text-slate-900 dark:text-slate-100 sm:text-xl">
+                Cómo registrar tu tiempo
+              </h2>
+              <button
+                type="button"
+                onClick={() => setMostrarAyudaTiempo(false)}
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                aria-label="Cerrar ayuda"
+              >
+                <X size={22} />
+              </button>
+            </div>
+            <div className="space-y-4 text-base leading-relaxed text-slate-700 dark:text-slate-200">
+              <p>Registra cada sesión indicando las horas y los minutos que hiciste. Al guardar, ese tiempo se <strong>suma a lo que ya llevas hoy</strong>.</p>
+              <p>Si necesitas corregir el total del día, usa <strong>Editar tiempo guardado de hoy</strong>. Al guardar la corrección, reemplaza el total anterior en lugar de sumarse.</p>
+              <p>Solo puedes editar el día actual. Los días anteriores se conservan en el calendario para consultarlos.</p>
+              <p>Tu progreso se guarda únicamente en este dispositivo.</p>
+            </div>
+          </section>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

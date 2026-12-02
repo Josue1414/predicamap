@@ -1,6 +1,6 @@
 // src/componentes/menu-lateral/index.jsx
 import React, { useState, useEffect } from 'react';
-import { X, Settings, ArrowLeft, Edit2, Save, Sun, Moon, Download, CheckCircle, FileText, ChevronRight, FileSpreadsheet } from 'lucide-react';
+import { X, Settings, ArrowLeft, Edit2, Save, Sun, Moon, Download, CheckCircle, FileText, ChevronRight, FileSpreadsheet, BookOpen } from 'lucide-react';
 import { supabase } from '../../utilidades/clienteSupabase';
 import { useAlertas } from '../../context/ContextoAlertas'; 
 
@@ -30,7 +30,7 @@ export default function MenuLateral({
   nombreTerritorio, alCambiarNombre, colorTerritorio, alCambiarColor, notasTerritorio, alCambiarNotas, alEmpezarATrazar,
   alActivarModoEdificios,
   mostrarCalles, alCambiarMostrarCalles, mostrarLugares, alCambiarMostrarLugares,
-  perfilUsuario, usuariosEquipo, alEliminarMiembro, alCrearLinkInvitacion,
+  perfilUsuario, usuariosEquipo, alEliminarMiembro, alCrearLinkInvitacion, alCrearInvitacionNuevaCongregacion,
   listaCongregaciones, congregacionContextoId, alSeleccionarCongregacionContexto,
   asignarTerritorioEnBD, reiniciarTerritorioEnBD, actualizarNotasSeccionEnBD,
   alEliminarCongregacion,
@@ -47,7 +47,8 @@ export default function MenuLateral({
   alCambiarEstiloMapa,
   alAbrirArca, 
   alAbrirInforme,
-  alAbrirS13, // NUEVO PROP PARA ABRIR S13
+  alAbrirS13,
+  alAbrirTutorial, // NUEVO PROP
   congregacionActiva,
   alActualizarPermisoMiembro,
   alActualizarPermisoCongregacion
@@ -182,10 +183,12 @@ export default function MenuLateral({
                   
                   <button 
                     onClick={alCambiarModo} 
-                    className="p-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors shadow-sm"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors shadow-sm border border-slate-200 dark:border-slate-700"
                     title={modoOscuro ? "Cambiar a Modo Claro" : "Cambiar a Modo Oscuro"}
+                    aria-label={modoOscuro ? "Modo oscuro. Cambiar a modo claro" : "Modo claro. Cambiar a modo oscuro"}
                   >
-                    {modoOscuro ? <Sun size={12} /> : <Moon size={12} />}
+                    {modoOscuro ? <Moon size={14} /> : <Sun size={14} />}
+                    <span className="text-[10px] font-bold">{modoOscuro ? 'Modo oscuro' : 'Modo claro'}</span>
                   </button>
 
                   {esAdminMayor && congregacionContextoId && (
@@ -251,7 +254,7 @@ export default function MenuLateral({
                 congregacionContextoId={congregacionContextoId} alSeleccionarCongregacionContexto={alSeleccionarCongregacionContexto}
                 acordeonActivo={acordeonActivo} alternarAcordeon={alternarAcordeon} alCerrar={alCerrar} alEliminarCongregacion={alEliminarCongregacion}
               />
-              <SeccionMasterNuevaCongregacion alCrearLinkInvitacion={alCrearLinkInvitacion} acordeonActivo={acordeonActivo} alternarAcordeon={alternarAcordeon} />
+              <SeccionMasterNuevaCongregacion alCrearInvitacion={alCrearInvitacionNuevaCongregacion} acordeonActivo={acordeonActivo} alternarAcordeon={alternarAcordeon} />
             </>
           )}
 
@@ -316,13 +319,13 @@ export default function MenuLateral({
                 visible={esPrecursorYSuperior} esAdminOperativo={esAdminOperativo} usuariosEquipo={usuariosEquipo}
                 perfilUsuario={perfilUsuario} alEliminarMiembro={alEliminarMiembro} alCrearLinkInvitacion={alCrearLinkInvitacion}
                 acordeonActivo={acordeonActivo} alternarAcordeon={alternarAcordeon} territorios={territoriosOrdenados} 
+                congregacionContextoId={congregacionContextoId}
                 congregacionActiva={congregacionActiva}
                 alActualizarPermisoMiembro={alActualizarPermisoMiembro}
                 alActualizarPermisoCongregacion={alActualizarPermisoCongregacion}
               />
 
-              {/* NUEVO BOTON PARA S-13 EN PANTALLA COMPLETA */}
-              {esAdminOperativo && (
+              {(esAdminOperativo || perfilUsuario?.permiso_s13 === true) && (
                 <button
                   onClick={alAbrirS13}
                   className="w-full mt-2 p-3 flex justify-between items-center rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-900/10 shadow-sm transition-colors"
@@ -358,6 +361,17 @@ export default function MenuLateral({
             estiloMapa={estiloMapa}
             alCambiarEstiloMapa={alCambiarEstiloMapa}
           />
+
+          {/* BOTÓN DEL TUTORIAL */}
+          <button
+            onClick={alAbrirTutorial}
+            className="w-full mt-2 p-3 flex justify-between items-center rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:bg-amber-50 dark:hover:bg-amber-900/10 shadow-sm transition-colors"
+          >
+            <span className="font-bold text-xs text-slate-700 dark:text-slate-300 flex items-center gap-2">
+              <BookOpen size={16} className="text-amber-500"/> Tutorial de Uso
+            </span>
+            <ChevronRight size={16} className="text-slate-400" />
+          </button>
           
           <SeccionHistorial 
             visible={esCapitanYSuperior && (!esAdminMayor || (esAdminMayor && congregacionContextoId))}

@@ -1,8 +1,9 @@
 // src/componentes/menu-lateral/SeccionDirectorio.jsx
-import React, { useState } from 'react';
-import { Users, UserPlus, Trash2, ChevronUp, ChevronDown, ChevronRight, Map, Shield, Settings2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Users, UserPlus, Trash2, ChevronUp, ChevronDown, ChevronRight, Map, Shield, Settings2, Mail } from 'lucide-react';
 import VentanaFlotante from '../VentanaFlotante'; 
 import { useAlertas } from '../../context/ContextoAlertas'; 
+import { supabase } from '../../utilidades/clienteSupabase';
 
 export default function SeccionDirectorio({
   visible,
@@ -15,14 +16,16 @@ export default function SeccionDirectorio({
   acordeonActivo,
   alternarAcordeon,
   territorios,
+  congregacionContextoId,
   congregacionActiva,
   alActualizarPermisoCongregacion
 }) {
   const [miembroExpandido, setMiembroExpandido] = useState(null);
+  const [correosEquipo, setCorreosEquipo] = useState({});
+  const [cargandoCorreosEquipo, setCargandoCorreosEquipo] = useState(false);
+  const [errorCorreosEquipo, setErrorCorreosEquipo] = useState('');
 
   const { mostrarConfirmacion } = useAlertas();
-
-  if (!visible) return null;
 
   const rol = perfilUsuario?.rol;
   const esAdmin = esAdminOperativo; 
@@ -30,6 +33,51 @@ export default function SeccionDirectorio({
   const esPrecursor = rol === 'Precursor' || rol === 'Precursor Especial';
 
   const estaAbierta = acordeonActivo === 'directorio';
+  const congregacionId = congregacionContextoId || perfilUsuario?.congregacion_id;
+  const congregacionActivaLista = congregacionActiva?.id === congregacionId;
+
+  useEffect(() => {
+    let cancelado = false;
+
+    if (!visible || !estaAbierta || !esAdmin || !congregacionId || !congregacionActivaLista) {
+      setCorreosEquipo({});
+      setCargandoCorreosEquipo(false);
+      setErrorCorreosEquipo('');
+      return () => { cancelado = true; };
+    }
+
+    setCorreosEquipo({});
+    setCargandoCorreosEquipo(true);
+    setErrorCorreosEquipo('');
+
+    const cargarCorreos = async () => {
+      const { data, error } = await supabase.rpc('obtener_correos_directorio', {
+        p_congregacion_id: congregacionId
+      });
+
+      if (cancelado) return;
+
+      if (error) {
+        console.error('Error al cargar correos del directorio:', error.message);
+        setErrorCorreosEquipo('No se pudieron cargar los correos de los usuarios.');
+      } else {
+        setCorreosEquipo(Object.fromEntries((data || []).map(({ perfil_id, correo }) => [perfil_id, correo])));
+      }
+
+      setCargandoCorreosEquipo(false);
+    };
+
+    cargarCorreos().catch((error) => {
+      if (cancelado) return;
+      console.error('Error al cargar correos del directorio:', error);
+      setErrorCorreosEquipo('No se pudieron cargar los correos de los usuarios.');
+      setCargandoCorreosEquipo(false);
+    });
+
+    return () => { cancelado = true; };
+  }, [visible, estaAbierta, esAdmin, congregacionId, congregacionActivaLista]);
+
+  if (!visible) return null;
 
   const manejarEliminar = async (miembro) => {
     const confirmado = await mostrarConfirmacion(
@@ -150,6 +198,11 @@ export default function SeccionDirectorio({
               <p className="text-xs font-bold text-slate-500 mb-3 uppercase tracking-wider flex items-center gap-2">
                 <Users size={16} className="text-slate-400" /> Personal Autorizado ({usuariosEquipo?.length || 0})
               </p>
+              {esAdmin && errorCorreosEquipo && (
+                <p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:bg-rose-900/20 dark:text-rose-300">
+                  {errorCorreosEquipo}
+                </p>
+              )}
               
               <div className="space-y-3">
                 {usuariosEquipo?.length === 0 ? (
@@ -170,6 +223,14 @@ export default function SeccionDirectorio({
                           <div className="flex flex-col">
                             <span className="text-sm font-bold text-slate-800 dark:text-slate-200">{miembro.nombre}</span>
                             <span className="text-xs text-slate-500 font-semibold mt-0.5">{miembro.rol}</span>
+                            {esAdmin && (
+                              <span className="mt-1 inline-flex items-start gap-1.5 break-all text-xs font-medium text-slate-600 dark:text-slate-300">
+                                <Mail size={13} className="mt-0.5 shrink-0" />
+                                {cargandoCorreosEquipo
+                                  ? 'Cargando correo...'
+                                  : correosEquipo?.[miembro.id] || (errorCorreosEquipo ? 'No se pudo cargar' : 'Sin correo registrado')}
+                              </span>
+                            )}
                           </div>
                           
                           <div className="flex items-center gap-4">
@@ -219,15 +280,25 @@ export default function SeccionDirectorio({
                                       onChange={(e) => manejarCambioPermisoIndividual(miembro, 'permiso_informes', e.target.checked)} 
                                     />
                                   </label>
+
+                                  <label className="flex items-center justify-between cursor-pointer group">
+                                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 group-hover:text-emerald-600 transition-colors">Ver Registro S-13</span>
+                                    <input
+                                      type="checkbox"
+                                      className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
+                                      checked={miembro.permiso_s13 || false}
+                                      onChange={(e) => manejarCambioPermisoIndividual(miembro, 'permiso_s13', e.target.checked)}
+                                    />
+                                  </label>
                                 </div>
 
-                                <div className="pt-3 border-t border-slate-100 dark:border-slate-800/50">
+                                <div className="pt-3 border-t border-slate-100 dark:border-slate-800/50 flex justify-start">
                                   <button 
                                     onClick={(e) => { e.stopPropagation(); manejarEliminar(miembro); }} 
-                                    className="w-full flex items-center justify-center gap-2 p-2.5 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-900/20 dark:text-rose-400 dark:hover:bg-rose-900/40 rounded-xl transition-colors border border-rose-100 dark:border-rose-800/30"
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-900/20 dark:text-rose-400 dark:hover:bg-rose-900/40 rounded-lg transition-colors border border-rose-100 dark:border-rose-800/30"
                                     title="Revocar Acceso"
                                   >
-                                    <Trash2 size={16} /> <span className="text-xs font-bold">Revocar Acceso</span>
+                                    <Trash2 size={13} /> <span className="text-[10px] font-bold">Revocar Acceso</span>
                                   </button>
                                 </div>
 

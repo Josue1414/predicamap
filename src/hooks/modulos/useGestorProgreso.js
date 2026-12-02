@@ -152,22 +152,45 @@ export default function useGestorProgreso() {
 
   // NUEVA FUNCIÓN PARA ESTABLECER HORAS EXACTAS (EDICIÓN Y GUARDADO EXPLÍCITO)
   const setHorasExactasHoy = (totalHoras) => {
+    const minutosTotales = Math.min(24 * 60, Math.max(0, Math.round(Number(totalHoras) * 60)));
     soyElEmisor.current = true;
     setDatosProgreso(prev => {
       const hoy = obtenerFechaHoyLocal();
       const registroHoy = prev.registrosDiarios[hoy] || { horas: 0, estudios: 0 };
       
-      let nuevasHoras = Math.max(0, totalHoras); 
-      if (nuevasHoras > 24) nuevasHoras = 24; 
-      
       return {
         ...prev,
         registrosDiarios: {
           ...prev.registrosDiarios,
-          [hoy]: { ...registroHoy, horas: nuevasHoras }
+          [hoy]: { ...registroHoy, horas: minutosTotales / 60 }
         }
       };
     });
+  };
+
+  const agregarMinutosHoy = (minutosAdicionales) => {
+    if (!Number.isInteger(minutosAdicionales) || minutosAdicionales <= 0) return false;
+
+    const hoy = obtenerFechaHoyLocal();
+    const registroHoy = datosProgreso.registrosDiarios[hoy] || { horas: 0, estudios: 0 };
+    const minutosGuardados = Math.round((registroHoy.horas || 0) * 60);
+    if (minutosGuardados + minutosAdicionales > 24 * 60) return false;
+
+    soyElEmisor.current = true;
+    setDatosProgreso(prev => {
+      const registroActual = prev.registrosDiarios[hoy] || { horas: 0, estudios: 0 };
+      const totalMinutos = Math.round((registroActual.horas || 0) * 60) + minutosAdicionales;
+      if (totalMinutos > 24 * 60) return prev;
+
+      return {
+        ...prev,
+        registrosDiarios: {
+          ...prev.registrosDiarios,
+          [hoy]: { ...registroActual, horas: totalMinutos / 60 }
+        }
+      };
+    });
+    return true;
   };
 
   const setEstudiosHoy = (cantidad) => {
@@ -237,6 +260,7 @@ export default function useGestorProgreso() {
     diasHastaAgosto: calcularDiasHastaAgosto(),
     mesesRestantes: calcularMesesRestantes(),
     setHorasExactasHoy, 
+    agregarMinutosHoy,
     setEstudiosHoy,
     actualizarMetas,
     fechaHoyStr: obtenerFechaHoyLocal(),

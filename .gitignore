@@ -3,6 +3,7 @@ Dependencias de Node (pesadas, se reconstruyen con npm install)
 node_modules/
 /dist
 /build
+supabase
 
 Archivos de configuración local y variables de entorno secretas (¡MUY IMPORTANTE!)
 

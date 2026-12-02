@@ -239,21 +239,25 @@ export default function useGestorTerritorios(targetCongId, esSimulacion, onCentr
       "warning",
       "Sí, reiniciar"
     );
-    if (!confirmado || !navigator.onLine) return;
+    if (!confirmado || !navigator.onLine) return false;
 
     setCargandoTerritorios(true);
+    try {
+      const { error: errorSeccion } = await supabase.from('secciones').update({ estado: 'pendiente' }).eq('id', id);
+      if (errorSeccion) throw errorSeccion;
 
-    // Actualización local inmediata
-    setSecciones(prev => prev.map(s => s.id === id ? { ...s, estado: 'pendiente' } : s));
-    setEdificios(prev => prev.map(e => (e.seccion_id === id && e.estado !== 'no_responde') ? { ...e, estado: 'pendiente' } : e));
+      const { error: errorEdificios } = await supabase.from('edificios')
+        .update({ estado: 'pendiente' })
+        .eq('seccion_id', id)
+        .neq('estado', 'no_responde');
+      if (errorEdificios) throw errorEdificios;
 
-    await supabase.from('secciones').update({ estado: 'pendiente' }).eq('id', id);
-    await supabase.from('edificios')
-      .update({ estado: 'pendiente' })
-      .eq('seccion_id', id)
-      .neq('estado', 'no_responde');
-      
-    setCargandoTerritorios(false);
+      setSecciones(prev => prev.map(s => s.id === id ? { ...s, estado: 'pendiente' } : s));
+      setEdificios(prev => prev.map(e => (e.seccion_id === id && e.estado !== 'no_responde') ? { ...e, estado: 'pendiente' } : e));
+      return true;
+    } finally {
+      setCargandoTerritorios(false);
+    }
   };
 
   const completarTerritorioEntero = async (id) => {
@@ -263,26 +267,33 @@ export default function useGestorTerritorios(targetCongId, esSimulacion, onCentr
       "success",
       "Completar"
     );
-    if (!confirmado || !navigator.onLine) return;
+    if (!confirmado || !navigator.onLine) return false;
 
     setCargandoTerritorios(true);
+    try {
+      const { error: errorSeccion } = await supabase.from('secciones').update({ estado: 'completado' }).eq('id', id);
+      if (errorSeccion) throw errorSeccion;
 
-    // Actualización local inmediata
-    setSecciones(prev => prev.map(s => s.id === id ? { ...s, estado: 'completado' } : s));
-    setEdificios(prev => prev.map(e => (e.seccion_id === id && e.estado !== 'no_responde') ? { ...e, estado: 'completado' } : e));
+      const { error: errorEdificios } = await supabase.from('edificios')
+        .update({ estado: 'completado' })
+        .eq('seccion_id', id)
+        .neq('estado', 'no_responde');
+      if (errorEdificios) throw errorEdificios;
 
-    await supabase.from('secciones').update({ estado: 'completado' }).eq('id', id);
-    await supabase.from('edificios')
-      .update({ estado: 'completado' })
-      .eq('seccion_id', id)
-      .neq('estado', 'no_responde');
-      
-    setCargandoTerritorios(false);
+      setSecciones(prev => prev.map(s => s.id === id ? { ...s, estado: 'completado' } : s));
+      setEdificios(prev => prev.map(e => (e.seccion_id === id && e.estado !== 'no_responde') ? { ...e, estado: 'completado' } : e));
+      return true;
+    } finally {
+      setCargandoTerritorios(false);
+    }
   };
 
   const cambiarEstadoTerritorioBD = async (id, nuevoEstado) => {
+    if (navigator.onLine) {
+      const { error } = await supabase.from('secciones').update({ estado: nuevoEstado }).eq('id', id);
+      if (error) throw error;
+    }
     setSecciones(prev => prev.map(s => s.id === id ? { ...s, estado: nuevoEstado } : s));
-    if (navigator.onLine) await supabase.from('secciones').update({ estado: nuevoEstado }).eq('id', id);
   };
 
   const actualizarNotasSeccionEnBD = async (id, notas) => {

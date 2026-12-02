@@ -1,7 +1,8 @@
 // src/componentes/menu-lateral/MenuLateralPublicador.jsx
 import React, { useState, useEffect } from 'react';
-import { X, Search, Map, MapPin, Layers, Navigation, ChevronDown, ChevronRight, Sun, Moon, Download, CheckCircle, LogIn } from 'lucide-react';
-import { useAlertas } from '../../context/ContextoAlertas'; // ★ IMPORTAMOS LAS ALERTAS
+// ★ Agregamos BookOpen a las importaciones de lucide-react
+import { X, Search, Map, MapPin, Layers, Navigation, ChevronDown, ChevronRight, Sun, Moon, Download, CheckCircle, LogIn, BookOpen } from 'lucide-react';
+import { useAlertas } from '../../context/ContextoAlertas'; 
 
 import SeccionMiProgreso from './SeccionMiProgreso';
 import SeccionMisRevisitas from './SeccionMisRevisitas';
@@ -35,17 +36,16 @@ export default function MenuLateralPublicador({
   alImportarBackup,
   perfilUsuario,
   modoOscuro,
-  alCambiarModo
+  alCambiarModo,
+  alAbrirTutorial // ★ NUEVO PROP
 }) {
   const [acordeonActivo, setAcordeonActivo] = useState(null);
   const [territorioExpandido, setTerritorioExpandido] = useState(null);
   const [revisitaExpandida, setRevisitaExpandida] = useState(null);
 
-  // ★ ESTADOS PARA LA INSTALACIÓN PWA ★
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(false);
 
-  // ★ INICIALIZAMOS ALERTAS
   const { mostrarAlerta } = useAlertas();
 
   useEffect(() => {
@@ -78,7 +78,6 @@ export default function MenuLateralPublicador({
     };
   }, []);
 
-  // ★ LÓGICA DE INSTALACIÓN HÍBRIDA (Automática / Manual)
   const handleInstallClick = async () => {
     if (isInstalled) return;
 
@@ -122,7 +121,6 @@ export default function MenuLateralPublicador({
 
       <div className={`fixed top-0 left-0 h-full w-80 sm:w-96 bg-slate-50 dark:bg-slate-900 shadow-2xl z-[3001] transform transition-transform duration-300 flex flex-col ${abierto ? 'translate-x-0' : '-translate-x-full'}`}>
         
-        {/* CABECERA */}
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex-shrink-0">
           <div className="flex justify-between items-start">
             <div className="flex flex-col w-full pr-2">
@@ -138,10 +136,12 @@ export default function MenuLateralPublicador({
                 
                 <button 
                   onClick={alCambiarModo} 
-                  className="p-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors shadow-sm"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors shadow-sm border border-slate-200 dark:border-slate-700"
                   title={modoOscuro ? "Cambiar a Modo Claro" : "Cambiar a Modo Oscuro"}
+                  aria-label={modoOscuro ? "Modo oscuro. Cambiar a modo claro" : "Modo claro. Cambiar a modo oscuro"}
                 >
-                  {modoOscuro ? <Sun size={12} /> : <Moon size={12} />}
+                  {modoOscuro ? <Moon size={14} /> : <Sun size={14} />}
+                  <span className="text-[10px] font-bold">{modoOscuro ? 'Modo oscuro' : 'Modo claro'}</span>
                 </button>
               </div>
 
@@ -152,7 +152,6 @@ export default function MenuLateralPublicador({
                   </span>
                 </div>
 
-                {/* ★ BOTÓN PWA ★ */}
                 <button
                   onClick={handleInstallClick}
                   disabled={isInstalled}
@@ -176,7 +175,6 @@ export default function MenuLateralPublicador({
           </div>
         </div>
 
-        {/* CONTENIDO DESLIZABLE */}
         <div className="flex-1 overflow-y-auto scroll-limpio p-3 flex flex-col">
           
           <div className="space-y-4 flex-1">
@@ -206,7 +204,9 @@ export default function MenuLateralPublicador({
             <div className="mb-2">
               <button onClick={() => alternarAcordeon('territorios')} className="w-full p-3 flex justify-between items-center rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-900/10 shadow-sm transition-colors">
                 <span className="font-bold text-xs text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                  <Map size={16} className="text-emerald-500"/> Territorios ({territoriosAcomodados.length})
+
+<Map size={16} className="text-emerald-500"/>
+Territorios ({territoriosAcomodados.length})
                 </span>
                 <ChevronRight size={16} className="text-slate-400" />
               </button>
@@ -241,7 +241,6 @@ export default function MenuLateralPublicador({
                                   </span>
                                 </div>
                                 
-                                {/* ★ ETIQUETA VISIBLE DEL GRUPO PARA PUBLICADORES ★ */}
                                 {sec.grupo_asignado && (
                                   <div className="mb-1.5">
                                     <span className="text-[10px] bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800 px-2 py-0.5 rounded uppercase font-bold tracking-wider">
@@ -299,7 +298,9 @@ export default function MenuLateralPublicador({
                 <div className="p-5 bg-white dark:bg-slate-950 flex-1 space-y-6">
                   <div className="space-y-2">
                     <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300">
-                      <Map size={14} className="text-slate-400" /> Estilo de Vista
+
+<Map size={14} className="text-slate-400" />
+Estilo de Vista
                     </label>
                     <select 
                       value={estiloMapa} 
@@ -360,9 +361,19 @@ export default function MenuLateralPublicador({
               </VentanaFlotante>
             </div>
 
+            {/* ★ BOTÓN DEL TUTORIAL ★ */}
+            <button
+              onClick={alAbrirTutorial}
+              className="w-full mt-2 p-3 flex justify-between items-center rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:bg-amber-50 dark:hover:bg-amber-900/10 shadow-sm transition-colors"
+            >
+              <span className="font-bold text-xs text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                <BookOpen size={16} className="text-amber-500"/> Tutorial de Uso
+              </span>
+              <ChevronRight size={16} className="text-slate-400" />
+            </button>
+
           </div>
 
-          {/* ★ NUEVA ESCOTILLA DE ESCAPE COMO TEXTO (Link) ★ */}
           <div className="pt-5 mt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col items-center">
             <button 
               onClick={() => {
@@ -376,7 +387,6 @@ export default function MenuLateralPublicador({
             </button>
           </div>
 
-          {/* FOOTER AL FINAL DEL SCROLL */}
           <div className="mt-6 mb-2 text-center">
             <p className="text-[10px] text-slate-400">
               Soporte y contacto:<br/>

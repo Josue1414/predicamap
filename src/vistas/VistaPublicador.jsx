@@ -9,6 +9,8 @@ import useMarcadoresPersonales from '../hooks/modulos/useMarcadoresPersonales';
 
 import { ModalInfoTachuela } from '../componentes/ModalTachuela';
 import { ModalFormularioRevisita, ModalInfoLecturaRevisita } from '../componentes/ModalesRevisita';
+// ★ IMPORTAMOS EL TUTORIAL
+import VistaTutorial from '../componentes/VistaTutorial';
 
 import useBotonAtrasCelular from '../hooks/useBotonAtrasCelular';
 import { useAlertas } from '../context/ContextoAlertas';
@@ -49,9 +51,18 @@ export default function VistaPublicador() {
   const [revisitaEditando, setRevisitaEditando] = useState(null); 
   const [revisitaLectura, setRevisitaLectura] = useState(null);
 
+  // ★ ESTADO PARA EL TUTORIAL
+  const [mostrandoTutorial, setMostrandoTutorial] = useState(false);
+
   const { mostrarConfirmacion } = useAlertas();
 
   const manejarBotonAtras = useCallback(async (hayModalesAbiertos = false) => {
+    // ★ INTERCEPTAR EL TUTORIAL
+    if (mostrandoTutorial) {
+      setMostrandoTutorial(false);
+      return false;
+    }
+
     if (hayModalesAbiertos === true) {
       setMenuAbierto(false);
       return false; 
@@ -96,6 +107,7 @@ export default function VistaPublicador() {
     return confirmarSalir;
     
   }, [
+    mostrandoTutorial, // ★ AÑADIDO A LAS DEPENDENCIAS
     menuAbierto, territorioLeido, casaLeida, tachuelaLeida, revisitaLectura, revisitaEditando,
     enModoRevisita, marcadorTemporal, mostrarConfirmacion
   ]);
@@ -179,7 +191,6 @@ export default function VistaPublicador() {
       setSecciones(formateadas);
       localStorage.setItem(`pm_pub_secciones_${congId}`, JSON.stringify(formateadas));
 
-      // Auto-enfoque general a la congregación si NO hay ningún link compartido (Igual que en Dashboard)
       const params = new URLSearchParams(window.location.search);
       if (!params.has('t') && !params.has('pin') && formateadas.length > 0) {
         let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
@@ -319,20 +330,28 @@ export default function VistaPublicador() {
     localStorage.setItem('pm_enlace_corto', enlaceSeguro);
   }
 
-  // ★ REGLA DE HOOKS: Siempre debe llamarse antes del "if (cargando) return"
   useEnfoqueCompartido({
-    secciones: cargando ? [] : secciones, // Esperar a que quite la pantalla de carga
-    tachuelas: cargando ? [] : tachuelasGrupales, // Esperar a que quite la pantalla de carga
+    secciones: cargando ? [] : secciones, 
+    tachuelas: cargando ? [] : tachuelasGrupales, 
     alVolarATerritorio: volarATerritorio,
-    alSeleccionarTachuela: setTachuelaLeida, // Se pasa esto para que abra el aviso
+    alSeleccionarTachuela: setTachuelaLeida,
     setCoordenadasActuales,
     setZoomActual
   });
 
   if (cargando) return <div className="w-screen h-[100dvh] flex items-center justify-center bg-slate-50 dark:bg-slate-900 text-indigo-500 font-bold">Cargando Territorios...</div>;
+  
   return (
     <div className="w-screen h-[100dvh] overflow-hidden bg-slate-50 dark:bg-slate-950 flex flex-col relative transition-colors duration-200">
       
+      {/* ★ RENDERIZAMOS EL TUTORIAL ★ */}
+      {mostrandoTutorial && (
+        <VistaTutorial 
+          perfilUsuario={{ rol: 'Publicador' }} 
+          alCerrar={() => setMostrandoTutorial(false)} 
+        />
+      )}
+
       <CabeceraCongregacion 
         nombreCongregacion={congregacion.nombre} 
         alAbrirMenu={() => setMenuAbierto(true)} 
@@ -356,6 +375,11 @@ export default function VistaPublicador() {
         alImportarBackup={gestorRevisitas.importarBackup}
         alEditarRevisita={(m) => setRevisitaEditando(m)}
         modoOscuro={modoOscuro} alCambiarModo={() => setModoOscuro(!modoOscuro)}
+        // ★ PASAMOS LA PROPIEDAD DE ABRIR EL TUTORIAL
+        alAbrirTutorial={() => {
+          setMenuAbierto(false);
+          setTimeout(() => setMostrandoTutorial(true), 300);
+        }}
       />
 
       <main className="flex-1 w-full relative z-10">
@@ -487,7 +511,7 @@ function ModalInfoLectura({ icono, titulo, estado, estadoColor, notas, grupo, al
         <div className="p-6">
           <div className="flex justify-between items-start mb-4">
             <div className="pr-4">
-              <h3 className="font-black text-xl text-slate-800 dark:text-slate-100 flex items-center gap-2">
+              <h3 className="font-bold text-xl text-slate-800 dark:text-slate-100 flex items-center gap-2">
                 {icono} {titulo}
               </h3>
               

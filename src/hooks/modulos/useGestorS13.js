@@ -21,37 +21,41 @@ export default function useGestorS13(congregacionId) {
   const registrarAsignacionS13 = async (seccionId, nombreTerritorio, asignadoA) => {
     if (!congregacionId || !asignadoA) return;
     const fechaHoy = obtenerFechaLocal();
-    const hace24Meses = new Date();
-    hace24Meses.setMonth(hace24Meses.getMonth() - 24);
-    
-    await supabase.from('historial_s13').delete().lt('creado_en', hace24Meses.toISOString());
-    await supabase.from('historial_s13').insert([{
-      congregacion_id: congregacionId, seccion_id: seccionId,
-      nombre_territorio: nombreTerritorio, asignado_a: asignadoA, fecha_asignacion: fechaHoy
-    }]);
+
+    const { error } = await supabase.rpc('registrar_asignacion_s13', {
+      p_congregacion_id: congregacionId,
+      p_seccion_id: seccionId,
+      p_nombre_territorio: nombreTerritorio,
+      p_asignado_a: asignadoA,
+      p_fecha: fechaHoy
+    });
+    if (error) throw error;
+  };
+
+  const registrarInicioS13 = async (seccionId, nombreTerritorio, asignadoA) => {
+    if (!congregacionId) return;
+    const fechaHoy = obtenerFechaLocal();
+
+    const { error } = await supabase.rpc('registrar_inicio_s13', {
+      p_congregacion_id: congregacionId,
+      p_seccion_id: seccionId,
+      p_nombre_territorio: nombreTerritorio,
+      p_asignado_a: asignadoA || null,
+      p_fecha: fechaHoy
+    });
+    if (error) throw error;
   };
 
   const registrarCompletadoS13 = async (seccionId) => {
     if (!congregacionId) return;
     const fechaHoy = obtenerFechaLocal();
-    
-    const { data } = await supabase.from('historial_s13')
-      .select('id').eq('seccion_id', seccionId).is('fecha_completado', null)
-      .order('creado_en', { ascending: false }).limit(1);
 
-    if (data && data.length > 0) {
-      await supabase.from('historial_s13').update({ fecha_completado: fechaHoy }).eq('id', data[0].id);
-    } else {
-      const { data: secInfo } = await supabase.from('secciones').select('nombre').eq('id', seccionId).single();
-      await supabase.from('historial_s13').insert([{
-        congregacion_id: congregacionId,
-        seccion_id: seccionId,
-        nombre_territorio: secInfo?.nombre || 'Territorio',
-        asignado_a: 'Sin asignar',
-        fecha_asignacion: fechaHoy,
-        fecha_completado: fechaHoy
-      }]);
-    }
+    const { error } = await supabase.rpc('registrar_completado_s13', {
+      p_congregacion_id: congregacionId,
+      p_seccion_id: seccionId,
+      p_fecha: fechaHoy
+    });
+    if (error) throw error;
   };
 
   // LECTURA Y GUARDADO MANUAL
@@ -118,14 +122,17 @@ export default function useGestorS13(congregacionId) {
       dataLogs?.forEach(log => {
         const fechaLog = log.creado_en.split('T')[0];
         if (fechaLog >= fechaInicio && fechaLog <= fechaFin) {
+          const nombreTerritorio = log.detalles.match(/"([^"]+)"/)?.[1] || 'Territorio';
           // Buscamos si ya existe un registro con esa fecha y sección
-          const existe = registros.some(r => r.fecha_completado === fechaLog);
+          const existe = registros.some(r =>
+            r.fecha_completado === fechaLog && r.nombre_territorio === nombreTerritorio
+          );
           if (!existe) {
             registros.push({
               seccion_id: null, // Se asociará por nombre si es necesario
-              nombre_territorio: log.detalles.match(/"([^"]+)"/)?.[1] || 'Territorio',
-              asignado_a: 'Completado',
-              fecha_asignacion: fechaLog,
+              nombre_territorio: nombreTerritorio,
+              asignado_a: 'Sin asignar',
+              fecha_asignacion: null,
               fecha_completado: fechaLog
             });
           }
@@ -370,5 +377,5 @@ export default function useGestorS13(congregacionId) {
     }
   };
 
-  return { registrarAsignacionS13, registrarCompletadoS13, generarExcelS13, generarPDFS13, obtenerDatosEstructurados, formatearFecha, cargarHistorialManual, guardarHistorialManualBD, limpiarHistorialManualBD, cargando };
+  return { registrarAsignacionS13, registrarInicioS13, registrarCompletadoS13, generarExcelS13, generarPDFS13, obtenerDatosEstructurados, formatearFecha, cargarHistorialManual, guardarHistorialManualBD, limpiarHistorialManualBD, cargando };
 }

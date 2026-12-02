@@ -24,6 +24,8 @@ import CelebracionMeta from '../componentes/CelebracionMeta';
 
 import VistaArca from '../componentes/VistaArca';
 import MotorJuego from '../juego/MotorJuego';
+// ★ IMPORTAMOS EL TUTORIAL
+import VistaTutorial from '../componentes/VistaTutorial';
 import useGestorProgreso from '../hooks/modulos/useGestorProgreso';
 import SeccionRegistroS13 from '../componentes/menu-lateral/SeccionRegistroS13';
 
@@ -52,6 +54,8 @@ export default function VistaDashboard() {
   const [mostrandoMinijuego, setMostrandoMinijuego] = useState(false); 
   const [mostrandoS13, setMostrandoS13] = useState(false);
   const [mostrandoInforme, setMostrandoInforme] = useState(false);
+  // ★ NUEVO ESTADO PARA EL TUTORIAL
+  const [mostrandoTutorial, setMostrandoTutorial] = useState(false);
   
   const [nombreCongregacionUI, setNombreCongregacionUI] = useState('Cargando...');
   const [nombreNuevoSetup, setNombreNuevoSetup] = useState('');
@@ -76,7 +80,7 @@ export default function VistaDashboard() {
     guardarNuevaSeccionEnBD, eliminarSeccionEnBD,
     edificioSeleccionado, setEdificioSeleccionado, notasEdificioTemp, setNotasEdificioTemp, cambiarEstadoEdificioTemp, guardarEdificioEnBD, eliminarEdificioEnBD, volarATerritorio,
     completarTerritorioEntero, cambiarEstadoTerritorioBD, mostrarCalles, setMostrarCalles, mostrarLugares, setMostrarLugares,
-    perfilUsuario, usuariosEquipo, eliminarMiembroEquipo, crearLinkInvitacion,
+    perfilUsuario, usuariosEquipo, eliminarMiembroEquipo, crearLinkInvitacion, crearInvitacionNuevaCongregacion,
     listaCongregaciones, congregacionContextoId, alSeleccionarCongregacionContexto,
     congregacionActiva, guardarNombreCongregacionBD,
     asignarTerritorioEnBD, reiniciarTerritorioEnBD, actualizarNotasSeccionEnBD,
@@ -101,9 +105,18 @@ export default function VistaDashboard() {
     pagina, totalPaginas, cambiarPagina 
   } = useGestorHistorial(targetCongId);
 
-  const { registrarAsignacionS13, registrarCompletadoS13 } = useGestorS13(targetCongId);
+  const { registrarAsignacionS13, registrarInicioS13, registrarCompletadoS13 } = useGestorS13(targetCongId);
 
   const { mostrarConfirmacion, mostrarAlerta } = useAlertas();
+  const puedeVerS13 = perfilUsuario?.rol === 'Administrador'
+    || (perfilUsuario?.rol === 'Administrador Mayor' && Boolean(congregacionContextoId))
+    || perfilUsuario?.permiso_s13 === true;
+
+  const obtenerAsignadoS13 = (territorio) => {
+    if (territorio.grupo_asignado) return `Grupo ${territorio.grupo_asignado}`;
+    const usuarioAsignado = usuariosEquipo.find(usuario => usuario.id === territorio.asignado_a);
+    return usuarioAsignado?.nombre || (perfilUsuario?.id === territorio.asignado_a ? perfilUsuario.nombre : 'Sin asignar');
+  };
 
   const manejarCompletarTerritorio = async (id) => {
     const tieneInternet = await verificarConexionReal();
@@ -115,7 +128,8 @@ export default function VistaDashboard() {
     try {
       const territorio = secciones.find(sec => sec.id === id);
       
-      await completarTerritorioEntero(id);
+      const completado = await completarTerritorioEntero(id);
+      if (!completado) return;
       await registrarCompletadoS13(id); 
       
       if (perfilUsuario && territorio) {
@@ -140,7 +154,10 @@ export default function VistaDashboard() {
 
     try {
       const territorio = secciones.find(sec => sec.id === id);
-      await reiniciarTerritorioEnBD(id);
+      const reiniciado = await reiniciarTerritorioEnBD(id);
+      if (!reiniciado || !territorio) return;
+
+      await registrarInicioS13(id, territorio.nombre, obtenerAsignadoS13(territorio));
       
       if (perfilUsuario && territorio) {
         registrarLog(
@@ -190,29 +207,30 @@ export default function VistaDashboard() {
       const datosEdificio = edificioSeleccionado;
       await guardarEdificioEnBD(); 
 
-      if (perfilUsuario && datosEdificio) {
+      if (datosEdificio) {
         const territorio = secciones.find(sec => sec.id === datosEdificio.seccion_id);
-        const nombreTerritorio = territorio ? territorio.nombre : 'Desconocido';
+        if (perfilUsuario) {
+          const nombreTerritorio = territorio ? territorio.nombre : 'Desconocido';
+          const tipo = datosEdificio.tipo_edificio || 'casa';
+          let tipoStr = 'Casa';
+          let accion = 'Registro de Casa';
 
-        const tipo = datosEdificio.tipo_edificio || 'casa';
-        let tipoStr = 'Casa';
-        let accion = 'Registro de Casa';
-        
-        if (tipo === 'calle') {
-          tipoStr = 'calle';
-          accion = 'Registro de Calle';
-        } else if (tipo === 'edificio') {
-          tipoStr = 'edificio';
-          accion = 'Registro de Edificio';
+          if (tipo === 'calle') {
+            tipoStr = 'calle';
+            accion = 'Registro de Calle';
+          } else if (tipo === 'edificio') {
+            tipoStr = 'edificio';
+            accion = 'Registro de Edificio';
+          }
+
+          let detalles = `En el territorio **${nombreTerritorio}**, se actualizó la ${tipoStr} **${datosEdificio.direccion || 'Sin dirección'}** a estado ${datosEdificio.estado || 'pendiente'}.`;
+
+          if (datosEdificio.notas && datosEdificio.notas.trim() !== '') {
+            detalles += `\n📝 Notas: ${datosEdificio.notas}`;
+          }
+
+          registrarLog(perfilUsuario.id, accion, 'casa', detalles);
         }
-
-        let detalles = `En el territorio **${nombreTerritorio}**, se actualizó la ${tipoStr} **${datosEdificio.direccion || 'Sin dirección'}** a estado ${datosEdificio.estado || 'pendiente'}.`;
-        
-        if (datosEdificio.notas && datosEdificio.notas.trim() !== '') {
-          detalles += `\n📝 Notas: ${datosEdificio.notas}`;
-        }
-
-        registrarLog(perfilUsuario.id, accion, 'casa', detalles);
 
         if (territorio) {
           const casasTerritorio = edificios.filter(e => e.seccion_id === territorio.id && e.id !== datosEdificio.id);
@@ -224,10 +242,11 @@ export default function VistaDashboard() {
           if (todasCompletas && territorio.estado !== 'completado') {
             await cambiarEstadoTerritorioBD(territorio.id, 'completado');
             await registrarCompletadoS13(territorio.id);
-            registrarLog(perfilUsuario.id, 'Territorio Completado Automáticamente', 'territorio', `El territorio "${territorio.nombre}" se marcó como completado tras finalizar todos sus puntos.`);
+            if (perfilUsuario) registrarLog(perfilUsuario.id, 'Territorio Completado Automáticamente', 'territorio', `El territorio "${territorio.nombre}" se marcó como completado tras finalizar todos sus puntos.`);
           } else if (!todasCompletas && territorio.estado === 'completado') {
             await cambiarEstadoTerritorioBD(territorio.id, 'pendiente');
-            registrarLog(perfilUsuario.id, 'Territorio Abierto Automáticamente', 'territorio', `El territorio "${territorio.nombre}" pasó a pendiente por cambios en sus puntos.`);
+            await registrarInicioS13(territorio.id, territorio.nombre, obtenerAsignadoS13(territorio));
+            if (perfilUsuario) registrarLog(perfilUsuario.id, 'Territorio Abierto Automáticamente', 'territorio', `El territorio "${territorio.nombre}" pasó a pendiente por cambios en sus puntos.`);
           }
         }
       }
@@ -247,7 +266,7 @@ export default function VistaDashboard() {
       const datosEdificio = edificioSeleccionado;
       const eliminado = await eliminarEdificioEnBD(idEdificio);
 
-      if (eliminado && perfilUsuario && datosEdificio) {
+      if (eliminado && datosEdificio) {
         const territorio = secciones.find(sec => sec.id === datosEdificio.seccion_id);
         const nombreTerritorio = territorio ? territorio.nombre : 'Desconocido';
 
@@ -263,7 +282,7 @@ export default function VistaDashboard() {
           accion = 'Eliminación de Edificio';
         }
 
-        registrarLog(perfilUsuario.id, accion, 'casa', `En el territorio **${nombreTerritorio}**, se eliminó la ${tipoStr} **${datosEdificio.direccion || 'Sin dirección'}**.`);
+        if (perfilUsuario) registrarLog(perfilUsuario.id, accion, 'casa', `En el territorio **${nombreTerritorio}**, se eliminó la ${tipoStr} **${datosEdificio.direccion || 'Sin dirección'}**.`);
 
         if (territorio) {
           const casasTerritorio = edificios.filter(e => e.seccion_id === territorio.id && e.id !== idEdificio);
@@ -273,10 +292,11 @@ export default function VistaDashboard() {
           if (todasCompletas && territorio.estado !== 'completado') {
             await cambiarEstadoTerritorioBD(territorio.id, 'completado');
             await registrarCompletadoS13(territorio.id);
-            registrarLog(perfilUsuario.id, 'Territorio Completado Automáticamente', 'territorio', `El territorio "${territorio.nombre}" se marcó como completado tras finalizar todos sus puntos.`);
+            if (perfilUsuario) registrarLog(perfilUsuario.id, 'Territorio Completado Automáticamente', 'territorio', `El territorio "${territorio.nombre}" se marcó como completado tras finalizar todos sus puntos.`);
           } else if (!todasCompletas && territorio.estado === 'completado') {
             await cambiarEstadoTerritorioBD(territorio.id, 'pendiente');
-            registrarLog(perfilUsuario.id, 'Territorio Abierto Automáticamente', 'territorio', `El territorio "${territorio.nombre}" pasó a pendiente por cambios en sus puntos.`);
+            await registrarInicioS13(territorio.id, territorio.nombre, obtenerAsignadoS13(territorio));
+            if (perfilUsuario) registrarLog(perfilUsuario.id, 'Territorio Abierto Automáticamente', 'territorio', `El territorio "${territorio.nombre}" pasó a pendiente por cambios en sus puntos.`);
           }
         }
       }
@@ -373,11 +393,13 @@ export default function VistaDashboard() {
   const mostrarModalBienvenida = congregacionActiva?.nombre === 'Nueva Congregación';
 
   const manejarBotonAtras = useCallback(async (hayModalesAbiertos = false) => {
-    if (mostrandoArca || mostrandoMinijuego || mostrandoS13 || mostrandoInforme) {
+    // ★ INTERCEPTAMOS TODOS LOS MODALES DE PANTALLA COMPLETA
+    if (mostrandoArca || mostrandoMinijuego || mostrandoS13 || mostrandoInforme || mostrandoTutorial) {
       setMostrandoArca(false);
       setMostrandoMinijuego(false);
       setMostrandoS13(false);
       setMostrandoInforme(false);
+      setMostrandoTutorial(false);
       return false;
     }
 
@@ -428,7 +450,8 @@ export default function VistaDashboard() {
     return confirmarSalir;
     
   }, [
-    mostrandoArca, mostrandoMinijuego, mostrandoS13, mostrandoInforme,
+    // ★ AÑADIMOS mostrandoTutorial a las dependencias
+    mostrandoArca, mostrandoMinijuego, mostrandoS13, mostrandoInforme, mostrandoTutorial,
     menuAbierto, territorioSeleccionado, edificioSeleccionado, tachuelaLeida, revisitaLectura, revisitaEditando, revisitaExpandida,
     enModoTrazado, enModoEdificios, enModoTachuela, enModoRevisita, tachuelaTemporal, marcadorRevisitaTemporal,
     cancelarTrazadoYSalir, limpiarModo, mostrarConfirmacion
@@ -442,7 +465,7 @@ export default function VistaDashboard() {
 
   useEnfoqueCompartido({
     secciones,
-    tachuelas, // Aquí le pasamos "tachuelas" tal cual (nombre del hook)
+    tachuelas,
     alVolarATerritorio: volarATerritorio,
     alSeleccionarTachuela: setTachuelaLeida,
     setCoordenadasActuales,
@@ -465,7 +488,7 @@ export default function VistaDashboard() {
         />
       )}
 
-      {mostrandoS13 && (
+      {mostrandoS13 && puedeVerS13 && (
         <SeccionRegistroS13
           congregacionId={targetCongId}
           territoriosGuardados={secciones}
@@ -476,6 +499,14 @@ export default function VistaDashboard() {
       {mostrandoInforme && (
         <VistaInformeServicio 
           alCerrar={() => setMostrandoInforme(false)} 
+        />
+      )}
+
+      {/* ★ RENDERIZAMOS EL TUTORIAL ★ */}
+      {mostrandoTutorial && (
+        <VistaTutorial 
+          perfilUsuario={perfilUsuario} 
+          alCerrar={() => setMostrandoTutorial(false)} 
         />
       )}
 
@@ -512,6 +543,7 @@ export default function VistaDashboard() {
         
         mostrarCalles={mostrarCalles} alCambiarMostrarCalles={setMostrarCalles} mostrarLugares={mostrarLugares} alCambiarMostrarLugares={setMostrarLugares}
         perfilUsuario={perfilUsuario} usuariosEquipo={usuariosEquipo} alEliminarMiembro={eliminarMiembroEquipo} alCrearLinkInvitacion={crearLinkInvitacion}
+        alCrearInvitacionNuevaCongregacion={crearInvitacionNuevaCongregacion}
         listaCongregaciones={listaCongregaciones} congregacionContextoId={congregacionContextoId} alSeleccionarCongregacionContexto={alSeleccionarCongregacionContexto}
         asignarTerritorioEnBD={asignarTerritorioEnBD} actualizarNotasSeccionEnBD={actualizarNotasSeccionEnBD} actualizarDetallesSeccionEnBD={actualizarDetallesSeccionEnBD} alEliminarCongregacion={eliminarCongregacionMasterBD}
         marcadoresPersonales={gestorRevisitas.marcadores} alVolarARevisita={(m) => { setCoordenadasActuales([m.lat, m.lng]); setZoomActual(19); setMenuAbierto(false); }}
@@ -545,6 +577,11 @@ export default function VistaDashboard() {
         alAbrirInforme={() => {
           setMenuAbierto(false);
           setTimeout(() => setMostrandoInforme(true), 300);
+        }}
+        // ★ PASAMOS LA PROPIEDAD AL MENÚ
+        alAbrirTutorial={() => {
+          setMenuAbierto(false);
+          setTimeout(() => setMostrandoTutorial(true), 300);
         }}
         
         congregacionActiva={congregacionActiva}

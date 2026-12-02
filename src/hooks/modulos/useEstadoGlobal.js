@@ -201,7 +201,7 @@ export default function useEstadoGlobal() {
     }
   };
 
-  const crearLinkInvitacion = (rolDestino, esNuevaCongregacion = false) => {
+  const crearLinkInvitacion = (rolDestino) => {
     if (!perfilUsuario) return '';
     const urlBase = window.location.origin;
     const nombreCong = congregacionActiva?.nombre ? ` ${congregacionActiva.nombre}` : '';
@@ -214,16 +214,39 @@ export default function useEstadoGlobal() {
     }
     
     const payloadCifrado = btoa(encodeURIComponent(JSON.stringify({
-      r: rolDestino, nc: esNuevaCongregacion ? 1 : 0, c: esNuevaCongregacion ? null : targetCongId
+      r: rolDestino, c: targetCongId
     })));
     
     return `https://api.whatsapp.com/send?text=${encodeURIComponent(`Invitación para ${rolDestino} - Congregación${nombreCong}:\n\n${urlBase}/registro?key=${payloadCifrado}`)}`;
+  };
+
+  const crearInvitacionNuevaCongregacion = async () => {
+    if (perfilUsuario?.rol !== 'Administrador Mayor') {
+      throw new Error('Solo un Administrador Mayor puede crear esta invitación.');
+    }
+
+    const { data: token, error } = await supabase.rpc('crear_invitacion_nueva_congregacion');
+    if (error) throw error;
+    if (typeof token !== 'string' || !token) {
+      throw new Error('Supabase no devolvió un código de invitación válido.');
+    }
+
+    const urlBase = window.location.origin;
+    const payloadCifrado = btoa(encodeURIComponent(JSON.stringify({
+      r: 'Administrador',
+      nc: 1,
+      t: token
+    })));
+    const linkRegistro = `${urlBase}/registro?key=${payloadCifrado}`;
+    const mensaje = `Invitación para crear una nueva congregación:\n\n${linkRegistro}`;
+    return `https://api.whatsapp.com/send?text=${encodeURIComponent(mensaje)}`;
   };
 
   return {
     perfilUsuario, listaCongregaciones, congregacionContextoId, setCongregacionContextoId,
     congregacionActiva, usuariosEquipo, cargandoGlobal, targetCongId,
     guardarNombreCongregacionBD, eliminarCongregacionMasterBD, eliminarMiembroEquipo, crearLinkInvitacion,
+    crearInvitacionNuevaCongregacion,
     actualizarNombrePerfilBD, 
     actualizarPermisoMiembroBD, // Exportado
     actualizarPermisoCongregacionBD // Exportado
