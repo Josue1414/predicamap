@@ -27,7 +27,7 @@ export default function VistaTutorial({ alCerrar, perfilUsuario }) {
     {
       id: 'sembrar-casas',
       titulo: 'Sembrar calles y casas',
-      descripcion: 'Abre el Menú Lateral > Gestión de Campo > Sembrar Calles / Casas. Luego, toca en los techos en el mapa para añadir un punto. En el menú que aparece, puedes elegir si se trata de una "Calle / Banqueta" o de una "Casa / Edificio".',
+      descripcion: 'Abre el Menú Lateral > Gestión de Campo > Sembrar Calles / Casas. Antes de ir al mapa, elige una sola opción: Calle, Casa/Edificio o, si eres administrador, No Visitar. Después toca dentro de un territorio y confirma el nombre y las observaciones del punto.',
       gif: null,
       icono: <MapPin size={18} />,
       clasesColor: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20',
@@ -36,7 +36,7 @@ export default function VistaTutorial({ alCerrar, perfilUsuario }) {
     {
       id: 'estado-calle-casa',
       titulo: 'Marcar como completado o faltante una calle',
-      descripcion: 'Para indicar si una persona respondió, no estaba, o pidió no ser visitada, toca el icono de la calle o casa en el mapa. Se abrirá un menú donde podrás marcarla como "Faltante" (Naranja), "Completado" (Verde), o "No Visitar" (Rojo).',
+      descripcion: 'Toca un punto ya plantado para abrirlo. En calles y casas normales puedes cambiar entre "Faltante" (Naranja) y "Completado" (Verde). "No Visitar" se elige al sembrar la casa y luego se muestra como un estado fijo, sin esas opciones.',
       gif: null,
       icono: <Home size={18} />,
       clasesColor: 'text-orange-500 bg-orange-50 dark:bg-orange-900/20',

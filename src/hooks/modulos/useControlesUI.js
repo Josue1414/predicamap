@@ -20,6 +20,8 @@ export default function useControlesUI() {
   
   const [enModoTrazado, setEnModoTrazado] = useState(false);
   const [enModoEdificios, setEnModoEdificios] = useState(false); 
+  const [tipoEdificioSiembra, setTipoEdificioSiembra] = useState('calle');
+  const [estadoEdificioSiembra, setEstadoEdificioSiembra] = useState('pendiente');
   const [edificioSeleccionado, setEdificioSeleccionado] = useState(null); 
   const [notesEdificioTemp, setNotasEdificioTemp] = useState(''); 
 
@@ -86,6 +88,7 @@ export default function useControlesUI() {
     ciudadSeleccionada, setCiudadSeleccionada,
     coordenadasActuales, setCoordenadasActuales, zoomActual, setZoomActual,
     enModoTrazado, setEnModoTrazado, enModoEdificios, setEnModoEdificios,
+    tipoEdificioSiembra, setTipoEdificioSiembra, estadoEdificioSiembra, setEstadoEdificioSiembra,
     edificioSeleccionado, setEdificioSeleccionado, notesEdificioTemp, setNotasEdificioTemp,
     nombreNuevoTerritorio, setNombreNuevoTerritorio, colorNuevoTerritorio, setColorNuevoTerritorio, 
     notasNuevoTerritorio, setNotasNuevoTerritorio, puntosTrazadoActual, setPuntosTrazadoActual,

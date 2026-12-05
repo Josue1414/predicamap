@@ -77,14 +77,16 @@ export default function useMapa() {
       }
       
       const casasEnSeccion = db.edificios.filter(e => e.seccion_id === seccionContenedora.id);
+      const tipoEdificio = ui.tipoEdificioSiembra;
+      const numeroEdificio = casasEnSeccion.length + 1;
       
       ui.setEdificioSeleccionado({ 
         seccion_id: seccionContenedora.id, 
-        tipo_edificio: 'calle', 
-        direccion: `Tramo #${casasEnSeccion.length + 1} (${seccionContenedora.nombre})`, 
+        tipo_edificio: tipoEdificio,
+        direccion: `${tipoEdificio === 'calle' ? 'Tramo' : 'Casa'} #${numeroEdificio} (${seccionContenedora.nombre})`,
         lat, 
         lng, 
-        estado: 'pendiente', 
+        estado: ui.estadoEdificioSiembra,
         notas: '' 
       });
       ui.setNotasEdificioTemp('');

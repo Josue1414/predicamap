@@ -10,7 +10,12 @@ import { useAlertas } from '../context/ContextoAlertas';
 const FormularioInforme = ({ informeInicial = null, alGuardar, alCancelar, informesExistentes, esEdicion }) => {
   const { mostrarAlerta } = useAlertas();
   const form = useFormularioInforme(informeInicial);
+  const [datosPersonaAbiertos, setDatosPersonaAbiertos] = useState(false);
   const inputNumeroClases = "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
+  const identificadorFormulario = informeInicial?.id || 'nuevo';
+  const acordeonPerfilId = `datos-persona-${identificadorFormulario}`;
+  const participacionId = `chk-participo-${identificadorFormulario}`;
+  const estudiosId = `chk-estudios-${identificadorFormulario}`;
 
   const claseOro = 'efecto-metalico bg-gradient-to-b from-[#e4c580] via-[#fff4cc] to-[#c2963e] text-[#4a3600] border border-[#a87b22] font-bold tracking-wide rounded-sm';
   const clasePlata = 'efecto-metalico bg-gradient-to-b from-[#c0c5cb] via-[#fdfdfd] to-[#949a9f] text-[#1e293b] border border-[#7a828a] font-bold tracking-wide rounded-sm';
@@ -40,8 +45,8 @@ const FormularioInforme = ({ informeInicial = null, alGuardar, alCancelar, infor
     alGuardar(datosCompilados, form.limpiarFormulario, informeInicial?.id);
   };
 
-  return (
-    <div className="space-y-4 animate-in slide-in-from-top-2 fade-in">
+  const contenidoPerfil = (
+    <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5">Nombre del Publicador *</label>
@@ -106,11 +111,36 @@ const FormularioInforme = ({ informeInicial = null, alGuardar, alCancelar, infor
           )}
         </div>
       )}
+    </div>
+  );
+
+  return (
+    <div className="space-y-4 animate-in slide-in-from-top-2 fade-in">
+      {esEdicion ? (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-950/40">
+          <button
+            type="button"
+            onClick={() => setDatosPersonaAbiertos(abierto => !abierto)}
+            aria-expanded={datosPersonaAbiertos}
+            aria-controls={acordeonPerfilId}
+            className="w-full flex items-center justify-between gap-3 p-3 text-left"
+          >
+            <span>
+              <span className="block text-xs font-black text-slate-700 dark:text-slate-200">Datos de la persona</span>
+              <span className="block mt-0.5 text-[10px] font-bold text-slate-500 dark:text-slate-400">{form.nombre || 'Editar nombre, celular, privilegio y meta'}</span>
+            </span>
+            {datosPersonaAbiertos ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+          </button>
+          <div id={acordeonPerfilId} hidden={!datosPersonaAbiertos} className="border-t border-slate-200 dark:border-slate-700 p-3">
+            {contenidoPerfil}
+          </div>
+        </div>
+      ) : contenidoPerfil}
 
       {form.tipo === 'Publicador' ? (
         <div className="flex items-center gap-3 bg-white dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-          <input type="checkbox" id="chkParticipo" checked={form.participo} onChange={e => form.setParticipo(e.target.checked)} className="w-5 h-5 accent-indigo-600 rounded" />
-          <label htmlFor="chkParticipo" className="text-sm font-bold text-slate-700 dark:text-slate-300 select-none cursor-pointer">Participó en el ministerio</label>
+          <input type="checkbox" id={participacionId} checked={form.participo} onChange={e => form.setParticipo(e.target.checked)} className="w-5 h-5 accent-indigo-600 rounded" />
+          <label htmlFor={participacionId} className="text-sm font-bold text-slate-700 dark:text-slate-300 select-none cursor-pointer">Participó en el ministerio</label>
         </div>
       ) : (
         <div>
@@ -121,8 +151,8 @@ const FormularioInforme = ({ informeInicial = null, alGuardar, alCancelar, infor
 
       <div className="bg-emerald-50/50 dark:bg-emerald-900/10 p-4 rounded-xl border border-emerald-200/50 dark:border-emerald-800/30">
         <div className="flex items-center gap-3">
-          <input type="checkbox" id="chkEstudios" checked={form.tieneEstudios} onChange={e => form.setTieneEstudios(e.target.checked)} className="w-5 h-5 accent-emerald-600 rounded" />
-          <label htmlFor="chkEstudios" className="text-sm font-bold text-emerald-800 dark:text-emerald-400 select-none cursor-pointer">Condujo Estudios Bíblicos</label>
+          <input type="checkbox" id={estudiosId} checked={form.tieneEstudios} onChange={e => form.setTieneEstudios(e.target.checked)} className="w-5 h-5 accent-emerald-600 rounded" />
+          <label htmlFor={estudiosId} className="text-sm font-bold text-emerald-800 dark:text-emerald-400 select-none cursor-pointer">Condujo Estudios Bíblicos</label>
         </div>
         {form.tieneEstudios && (
           <input type="number" min="0" onKeyDown={form.bloquearTeclasInvalidas} value={form.cantidadEstudios} onChange={e => form.setCantidadEstudios(form.validarNumero(e.target.value))} placeholder="Cantidad de estudios" className={`mt-4 w-full bg-white dark:bg-slate-950 border border-emerald-300 dark:border-emerald-700 rounded-md p-3 text-sm font-bold text-emerald-700 dark:text-emerald-400 outline-none shadow-sm focus:border-emerald-500 ${inputNumeroClases}`} />

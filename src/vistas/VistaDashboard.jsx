@@ -67,7 +67,8 @@ export default function VistaDashboard() {
     enModoTachuela, 
     enModoRevisita, 
     cambiarModo, 
-    limpiarModo
+    limpiarModo,
+    MODOS_MAPA
   } = useModoMapa();
 
   const {
@@ -75,6 +76,7 @@ export default function VistaDashboard() {
     textoBusqueda, setTextoBusqueda, resultadosCiudades, buscarCiudadEnServidor, seleccionarCiudad,ciudadSeleccionada,
     coordenadasActuales, zoomActual, setZoomActual, setCoordenadasActuales,
     enModoTrazado, enModoEdificios, 
+    setTipoEdificioSiembra, setEstadoEdificioSiembra,
     nombreNuevoTerritorio, setNombreNuevoTerritorio, colorNuevoTerritorio, setColorNuevoTerritorio, notasNuevoTerritorio, setNotasNuevoTerritorio,
     puntosTrazadoActual, manejarClickMapa, deshacerUltimoPunto, limpiarTrazadoCompleto, cancelarTrazadoYSalir,
     guardarNuevaSeccionEnBD, eliminarSeccionEnBD,
@@ -539,7 +541,12 @@ export default function VistaDashboard() {
         colorTerritorio={colorNuevoTerritorio} alCambiarColor={setColorNuevoTerritorio} notasTerritorio={notasNuevoTerritorio} alCambiarNotas={setNotasNuevoTerritorio}
         
         alEmpezarATrazar={() => cambiarModo(MODOS_MAPA.TRAZADO)}
-        alActivarModoEdificios={() => cambiarModo(MODOS_MAPA.EDIFICIOS)}
+        alActivarModoEdificios={(tipoSeleccionado) => {
+          const esNoVisitar = tipoSeleccionado === 'no_visitar';
+          setTipoEdificioSiembra(esNoVisitar ? 'casa' : tipoSeleccionado);
+          setEstadoEdificioSiembra(esNoVisitar ? 'no_responde' : 'pendiente');
+          cambiarModo(MODOS_MAPA.EDIFICIOS);
+        }}
         
         mostrarCalles={mostrarCalles} alCambiarMostrarCalles={setMostrarCalles} mostrarLugares={mostrarLugares} alCambiarMostrarLugares={setMostrarLugares}
         perfilUsuario={perfilUsuario} usuariosEquipo={usuariosEquipo} alEliminarMiembro={eliminarMiembroEquipo} alCrearLinkInvitacion={crearLinkInvitacion}
@@ -595,7 +602,6 @@ export default function VistaDashboard() {
         alCerrar={() => setEdificioSeleccionado(null)} 
         alCambiarEstado={cambiarEstadoEdificioTemp} 
         alCambiarDireccion={(nuevaDir) => setEdificioSeleccionado(prev => ({ ...prev, direccion: nuevaDir }))} 
-        alCambiarTipo={(nuevoTipo) => setEdificioSeleccionado(prev => ({ ...prev, tipo_edificio: nuevoTipo }))}
         notasTemp={edificioSeleccionado?.notas || ''} 
         alCambiarNotasTemp={(nuevasNotas) => setEdificioSeleccionado(prev => ({ ...prev, notas: nuevasNotas }))} 
         alGuardar={manejarGuardarEdificio} 

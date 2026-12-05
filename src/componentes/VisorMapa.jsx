@@ -7,8 +7,15 @@ import { useAlertas } from '../context/ContextoAlertas';
 
 // 👇👇👇 ZONA DE AJUSTES MANUALES DE ELEMENTOS 👇👇👇
 const ZOOM_MOSTRAR_ETIQUETAS = 14; 
-const ZOOM_MOSTRAR_CASAS = 16;     
+const ZOOM_MOSTRAR_CASAS = 17;     
 const ZOOM_MOSTRAR_TACHUELAS = 14; 
+const ZOOM_MAXIMO = 22;
+const ZOOM_INICIO_AUMENTO_PUNTOS = 15;
+const FACTOR_MAXIMO_TAMANO_PUNTOS = 1.25;
+const TAMANO_PUNTO_CASA = 18;
+const TAMANO_PUNTO_CALLE = 19;
+const FACTOR_ANCHO_PUNTO_CALLE = 1.4;
+const FACTOR_ALTO_PUNTO_CALLE = 1.25;
 // 👆👆👆 ===================================== 👆👆👆
 
 // 👇👇👇 ZONA DE AJUSTES MANUALES PARA EL VUELO CINEMÁTICO 👇👇👇
@@ -249,6 +256,11 @@ export default function VisorMapa({
   const mostrarEtiquetasActivas = zoomLocal >= ZOOM_MOSTRAR_ETIQUETAS;
   const mostrarCasasActivas = zoomLocal >= ZOOM_MOSTRAR_CASAS;
   const mostrarTachuelasActivas = zoomLocal >= ZOOM_MOSTRAR_TACHUELAS;
+  const progresoAumentoPuntos = Math.max(0, Math.min(
+    1,
+    (zoomLocal - ZOOM_INICIO_AUMENTO_PUNTOS) / (ZOOM_MAXIMO - ZOOM_INICIO_AUMENTO_PUNTOS)
+  ));
+  const escalaPuntos = 1 + progresoAumentoPuntos * (FACTOR_MAXIMO_TAMANO_PUNTOS - 1);
 
   const escalaTachuela = Math.max(0.6, Math.min(1.2, zoomLocal / 16));
 
@@ -326,7 +338,7 @@ export default function VisorMapa({
         onClick={manejarClickMapa}
         mapStyle={mapStyleJSON}
         style={{ width: '100%', height: '100%' }}
-        maxZoom={22}
+        maxZoom={ZOOM_MAXIMO}
         minZoom={4}
         dragRotate={true}
         touchPitch={true}
@@ -356,7 +368,7 @@ export default function VisorMapa({
                     alSeleccionarTerritorio(seccion);
                   }
                 }}
-                className={`text-white font-bold text-[10px] px-2.5 py-1 rounded-full shadow-md cursor-pointer hover:scale-110 transition-transform ${colorClase}`}
+                className={`text-center text-white font-bold text-[10px] px-2.5 py-1 rounded-md shadow-md cursor-pointer hover:scale-110 transition-transform ${colorClase}`}
               >
                 {seccion.nombre}
               </div>
@@ -369,18 +381,79 @@ export default function VisorMapa({
           if (edificio.estado === 'completado') colorEstado = '#10b981'; 
           if (edificio.estado === 'no_responde') colorEstado = '#e11d48'; 
           const esCalle = edificio.tipo_edificio === 'calle';
+          const esCasaAlerta = !esCalle && edificio.estado === 'no_responde';
+          const tamanoPunto = (esCalle ? TAMANO_PUNTO_CALLE : TAMANO_PUNTO_CASA) * escalaPuntos;
+          const anchoPunto = tamanoPunto * (esCalle ? FACTOR_ANCHO_PUNTO_CALLE : 1);
+          const altoPunto = tamanoPunto * (esCalle ? FACTOR_ALTO_PUNTO_CALLE : 1);
 
           return (
             <Marker key={edificio.id} longitude={edificio.lng} latitude={edificio.lat} anchor="center">
-              <div 
+              <div
                 onClick={(e) => { e.stopPropagation(); if (!enModoTrazado && !enModoEdificios && !enModoTachuela) alSeleccionarEdificio(edificio); }}
                 style={{
-                  width: esCalle ? '16px' : '12px', height: esCalle ? '16px' : '12px',
-                  backgroundColor: colorEstado, border: `2px ${esCalle ? 'dashed' : 'solid'} white`,
-                  borderRadius: '50%', opacity: esCalle ? 0.7 : 1, cursor: 'pointer',
-                  boxShadow: '0 2px 4px rgba(0,0,0,0.3)'
-                }} 
-              />
+                  width: `${anchoPunto}px`, height: `${altoPunto}px`,
+                  position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  cursor: 'pointer',
+                  filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.3))'
+                }}
+              >
+                {esCasaAlerta && (
+                  <div className="absolute inset-0 rounded-full bg-rose-500/50 animate-ping pointer-events-none" />
+                )}
+                <div className={`relative z-10 w-full h-full ${esCasaAlerta ? 'animate-pulse' : ''}`}>
+                  {esCalle ? (
+                    <svg width="100%" height="100%" viewBox="0 0 24 24" aria-hidden="true">
+                      <rect
+                        x="1"
+                        y="4"
+                        width="22"
+                        height="16"
+                        rx="3"
+                        fill="#334155"
+                        stroke="white"
+                        strokeWidth="4"
+                      />
+                      <rect
+                        x="1"
+                        y="4"
+                        width="22"
+                        height="16"
+                        rx="3"
+                        fill="none"
+                        stroke={colorEstado}
+                        strokeWidth="2.5"
+                      />
+                      <path
+                        d="M4 12h3m2 0h3m2 0h3m2 0h1"
+                        fill="none"
+                        stroke="white"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  ) : (
+                    <svg width="100%" height="100%" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M3 10 12 2.5 21 10Z"
+                        fill={colorEstado}
+                        stroke="white"
+                        strokeWidth="1.6"
+                        strokeLinejoin="round"
+                      />
+                      <rect
+                        x="5"
+                        y="10"
+                        width="14"
+                        height="12"
+                        fill={colorEstado}
+                        stroke="white"
+                        strokeWidth="1.6"
+                      />
+                      <rect x="10" y="16" width="4" height="6" rx="0.5" fill="white" />
+                    </svg>
+                  )}
+                </div>
+              </div>
             </Marker>
           );
         })}

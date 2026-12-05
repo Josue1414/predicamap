@@ -9,7 +9,6 @@ export default function MenuEdificio({
   alCerrar, 
   alCambiarEstado, 
   alCambiarDireccion,
-  alCambiarTipo, 
   notasTemp, 
   alCambiarNotasTemp, 
   alGuardar, 
@@ -23,6 +22,8 @@ export default function MenuEdificio({
   const esCapitanYSuperior = esAdmin || perfilUsuario?.rol === 'Capitán';
   const esPrecursor = perfilUsuario?.rol === 'Precursor' || perfilUsuario?.rol === 'Precursor Especial';
   const esCalle = edificio.tipo_edificio === 'calle';
+  const esNoVisitar = edificio.estado === 'no_responde';
+  const esNuevoEdificio = !edificio.id;
 
   const permisoGeneral = congregacionActiva?.permiso_precursores_editar !== false; 
   const permisoIndividual = perfilUsuario?.permiso_editar_calles === true;
@@ -49,26 +50,6 @@ export default function MenuEdificio({
         
         <div className="p-6 space-y-5">
           
-          {!edificio.id && (
-            <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl shadow-inner">
-              <button 
-                onClick={() => {
-                  alCambiarTipo('calle');
-                  if (edificio.estado === 'no_responde') manejarClickEstado('pendiente'); 
-                }}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all ${esCalle ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'}`}
-              >
-                🛣️ Calle / Banqueta
-              </button>
-              <button 
-                onClick={() => alCambiarTipo('casa')}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all ${!esCalle ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'}`}
-              >
-                🏠 Casa / Edificio
-              </button>
-            </div>
-          )}
-
           <div className="flex justify-between items-start">
             <div className="flex-1 pr-4">
               {esCapitanYSuperior ? (
@@ -120,43 +101,52 @@ export default function MenuEdificio({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Estado del Sector</label>
-            <div className={`grid gap-2 ${esCapitanYSuperior && !esCalle ? 'grid-cols-3' : 'grid-cols-2'}`}>
-              
-              <button 
-                onClick={() => manejarClickEstado('pendiente')} 
-                className={`flex flex-col items-center justify-center py-3 rounded-xl border-2 transition-all 
-                  ${edificio.estado === 'pendiente' ? 'bg-orange-50 border-orange-500 text-orange-600 dark:bg-orange-500/10' : 'border-slate-100 dark:border-slate-800 text-slate-400'} 
-                  ${!puedeEditarEstado ? 'opacity-50 cursor-not-allowed' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
-              >
-                <Clock size={22} className="mb-1.5" />
-                <span className="text-[10px] font-bold">Faltante</span>
-              </button>
+            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+              {esNuevoEdificio ? 'Selección de siembra' : 'Estado del Sector'}
+            </label>
+            {esNuevoEdificio ? (
+              <div className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 font-bold text-sm ${
+                esNoVisitar
+                  ? 'border-rose-500 bg-rose-50 text-rose-600 dark:bg-rose-500/10'
+                  : 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
+              }`}>
+                {esNoVisitar ? <AlertOctagon size={20} /> : esCalle ? <MapPin size={20} /> : <Home size={20} />}
+                <span>{esNoVisitar ? 'Sembrar No Visitar' : esCalle ? 'Sembrar Calle / Banqueta' : 'Sembrar Casa / Edificio'}</span>
+              </div>
+            ) : (
+              <div className={`grid gap-2 ${esNoVisitar ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                {!esNoVisitar ? (
+                  <>
+                    <button
+                      onClick={() => manejarClickEstado('pendiente')}
+                      className={`flex flex-col items-center justify-center py-3 rounded-xl border-2 transition-all
+                        ${edificio.estado === 'pendiente' ? 'bg-orange-50 border-orange-500 text-orange-600 dark:bg-orange-500/10' : 'border-slate-100 dark:border-slate-800 text-slate-400'}
+                        ${!puedeEditarEstado ? 'opacity-50 cursor-not-allowed' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
+                    >
+                      <Clock size={22} className="mb-1.5" />
+                      <span className="text-[10px] font-bold">Faltante</span>
+                    </button>
 
-              {esCapitanYSuperior && !esCalle && (
-                <button 
-                  onClick={() => manejarClickEstado('no_responde')} 
-                  className={`flex flex-col items-center justify-center py-3 rounded-xl border-2 transition-all 
-                    ${edificio.estado === 'no_responde' ? 'bg-rose-50 border-rose-500 text-rose-600 dark:bg-rose-500/10' : 'border-slate-100 dark:border-slate-800 text-slate-400'} 
-                    ${!puedeEditarEstado ? 'opacity-50 cursor-not-allowed' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
-                >
-                  <AlertOctagon size={22} className="mb-1.5" />
-                  <span className="text-[10px] font-bold leading-tight text-center px-1">No Visitar</span>
-                </button>
-              )}
+                    <button
+                      onClick={() => manejarClickEstado('completado')}
+                      className={`flex flex-col items-center justify-center py-3 rounded-xl border-2 transition-all
+                        ${edificio.estado === 'completado' ? 'bg-emerald-50 border-emerald-500 text-emerald-600 dark:bg-emerald-500/10' : 'border-slate-100 dark:border-slate-800 text-slate-400'}
+                        ${!puedeEditarEstado ? 'opacity-50 cursor-not-allowed' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
+                    >
+                      <CheckCircle2 size={22} className="mb-1.5" />
+                      <span className="text-[10px] font-bold">Completado</span>
+                    </button>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-3 rounded-xl border-2 border-rose-500 bg-rose-50 text-rose-600 dark:bg-rose-500/10">
+                    <AlertOctagon size={22} className="mb-1.5" />
+                    <span className="text-[10px] font-bold">No Visitar</span>
+                  </div>
+                )}
+              </div>
+            )}
 
-              <button 
-                onClick={() => manejarClickEstado('completado')} 
-                className={`flex flex-col items-center justify-center py-3 rounded-xl border-2 transition-all 
-                  ${edificio.estado === 'completado' ? 'bg-emerald-50 border-emerald-500 text-emerald-600 dark:bg-emerald-500/10' : 'border-slate-100 dark:border-slate-800 text-slate-400'} 
-                  ${!puedeEditarEstado ? 'opacity-50 cursor-not-allowed' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
-              >
-                <CheckCircle2 size={22} className="mb-1.5" />
-                <span className="text-[10px] font-bold">Completado</span>
-              </button>
-            </div>
-
-            {!puedeEditarEstado && (
+            {!esNuevoEdificio && !puedeEditarEstado && (
               <p className="text-[10px] text-rose-500 font-bold mt-2 flex items-center gap-1.5 bg-rose-50 dark:bg-rose-900/20 p-2 rounded-lg">
                 <Lock size={12} /> {mensajeBloqueo}
               </p>

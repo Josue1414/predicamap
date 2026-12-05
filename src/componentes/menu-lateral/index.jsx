@@ -307,7 +307,7 @@ export default function MenuLateral({
                 alCambiarNotas={alCambiarNotas} alEmpezarATrazar={alEmpezarATrazar}
                 acordeonActivo={acordeonActivo} alternarAcordeon={alternarAcordeon} alCerrar={alCerrar}
               />
-              <SeccionSembrarCasas visible={puedeSembrar} alActivarModoEdificios={alActivarModoEdificios} acordeonActivo={acordeonActivo} alternarAcordeon={alternarAcordeon} alCerrar={alCerrar} />
+              <SeccionSembrarCasas visible={puedeSembrar} alActivarModoEdificios={alActivarModoEdificios} perfilUsuario={perfilUsuario} acordeonActivo={acordeonActivo} alternarAcordeon={alternarAcordeon} alCerrar={alCerrar} />
             </>
           )}
 

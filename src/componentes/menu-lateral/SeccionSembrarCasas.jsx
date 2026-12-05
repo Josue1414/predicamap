@@ -1,21 +1,30 @@
 // src/componentes/menu-lateral/SeccionSembrarCasas.jsx
-import React from 'react';
-import { MapPin, Info, ChevronRight } from 'lucide-react';
+import React, { useState } from 'react';
+import { MapPin, Info, ChevronRight, Home, AlertOctagon, CheckCircle2 } from 'lucide-react';
 import VentanaFlotante from '../VentanaFlotante'; // IMPORTAMOS LA VENTANA FLOTANTE
 
 export default function SeccionSembrarCasas({ 
   visible, 
   alActivarModoEdificios, 
+  perfilUsuario,
   acordeonActivo, 
   alternarAcordeon, 
   alCerrar 
 }) {
+  const [tipoSembrado, setTipoSembrado] = useState('calle');
+
   if (!visible) return null;
 
   const estaAbierta = acordeonActivo === 'sembrar';
+  const puedeMarcarNoVisitar = ['Administrador', 'Administrador Mayor'].includes(perfilUsuario?.rol);
+  const opcionesSembrado = [
+    { valor: 'calle', etiqueta: 'Sembrar Calle', icono: MapPin },
+    { valor: 'casa', etiqueta: 'Sembrar Casa/Edificio', icono: Home },
+    ...(puedeMarcarNoVisitar ? [{ valor: 'no_visitar', etiqueta: 'Sembrar No Visitar', icono: AlertOctagon }] : [])
+  ];
 
   const manejarInicioSembrado = () => {
-    alActivarModoEdificios(); // 1. Activa la herramienta en el mapa
+    alActivarModoEdificios(tipoSembrado); // 1. Activa la herramienta en el mapa con la opción elegida
     alternarAcordeon('sembrar'); // 2. Cierra la ventana flotante
     alCerrar(); // 3. Cierra el menú lateral completo
   };
@@ -47,16 +56,46 @@ export default function SeccionSembrarCasas({
             <Info size={20} className="text-indigo-600 dark:text-indigo-400 mt-0.5 shrink-0" />
             <div className="text-xs text-indigo-800 dark:text-indigo-300 leading-snug space-y-2">
               <p>
-                <strong>Instrucciones:</strong> Toca el interior de un territorio en el mapa para sembrar puntos de referencia. Por defecto, representarán un <strong>Tramo de Calle o Banqueta</strong>.
-              </p>
-              <p>
-                Si necesitas marcar un edificio o casa específica, podrás cambiar el tipo de inmueble desde el menú que se abrirá justo al crear el punto.
+                <strong>Instrucciones:</strong> Elige qué deseas sembrar y después toca el interior de un territorio en el mapa para colocar el punto.
               </p>
             </div>
           </div>
 
           {/* CONTENEDOR DEL BOTÓN DE ACCIÓN */}
           <div className="p-5 space-y-5 text-sm bg-white dark:bg-slate-950 flex-1 overflow-y-auto scroll-limpio">
+            <fieldset className="space-y-2">
+              <legend className="text-xs font-black uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                Selecciona una opción
+              </legend>
+              {opcionesSembrado.map(({ valor, etiqueta, icono: Icono }) => {
+                const seleccionado = tipoSembrado === valor;
+                const esNoVisitar = valor === 'no_visitar';
+                return (
+                  <label
+                    key={valor}
+                    className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${
+                      seleccionado
+                        ? esNoVisitar
+                          ? 'border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
+                          : 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="tipoSembrado"
+                      value={valor}
+                      checked={seleccionado}
+                      onChange={() => setTipoSembrado(valor)}
+                      className="sr-only"
+                    />
+                    <Icono size={20} className="shrink-0" />
+                    <span className="flex-1 font-bold">{etiqueta}</span>
+                    <CheckCircle2 size={18} className={seleccionado ? 'opacity-100' : 'opacity-0'} />
+                  </label>
+                );
+              })}
+            </fieldset>
             
             <button 
               onClick={manejarInicioSembrado}
