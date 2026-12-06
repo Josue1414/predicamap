@@ -127,7 +127,6 @@ const FormularioInforme = ({ informeInicial = null, alGuardar, alCancelar, infor
           >
             <span>
               <span className="block text-xs font-black text-slate-700 dark:text-slate-200">Datos de la persona</span>
-              <span className="block mt-0.5 text-[10px] font-bold text-slate-500 dark:text-slate-400">{form.nombre || 'Editar nombre, celular, privilegio y meta'}</span>
             </span>
             {datosPersonaAbiertos ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
           </button>

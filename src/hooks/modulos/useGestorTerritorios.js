@@ -1,3 +1,4 @@
+// src/hooks/modulos/useGestorTerritorios.js
 import { useState, useEffect } from 'react';
 import { supabase } from '../../utilidades/clienteSupabase';
 import useEstadoGlobal from './useEstadoGlobal';
@@ -57,7 +58,8 @@ export default function useGestorTerritorios(targetCongId, esSimulacion, onCentr
       const formateadas = (secs || []).map(item => ({
         id: item.id, nombre: item.nombre, colorHex: item.color_hex, 
         coordenadas: item.coordenadas, notas: item.notas, asignado_a: item.asignado_a,
-        estado: item.estado, orden: item.orden, grupo_asignado: item.grupo_asignado 
+        estado: item.estado, orden: item.orden, grupo_asignado: item.grupo_asignado,
+        croquis_url: item.croquis_url || null
       }));
       setSecciones(formateadas);
 
@@ -96,7 +98,8 @@ export default function useGestorTerritorios(targetCongId, esSimulacion, onCentr
             const nuevaSec = {
               id: payload.new.id, nombre: payload.new.nombre, colorHex: payload.new.color_hex, 
               coordenadas: payload.new.coordenadas, notas: payload.new.notas, asignado_a: payload.new.asignado_a,
-              estado: payload.new.estado, orden: payload.new.orden, grupo_asignado: payload.new.grupo_asignado
+              estado: payload.new.estado, orden: payload.new.orden, grupo_asignado: payload.new.grupo_asignado,
+              croquis_url: payload.new.croquis_url || null
             };
             setSecciones(prev => {
               if (prev.some(s => s.id === nuevaSec.id)) return prev;
@@ -106,7 +109,8 @@ export default function useGestorTerritorios(targetCongId, esSimulacion, onCentr
             const secAct = {
               id: payload.new.id, nombre: payload.new.nombre, colorHex: payload.new.color_hex, 
               coordenadas: payload.new.coordenadas, notas: payload.new.notas, asignado_a: payload.new.asignado_a,
-              estado: payload.new.estado, orden: payload.new.orden, grupo_asignado: payload.new.grupo_asignado
+              estado: payload.new.estado, orden: payload.new.orden, grupo_asignado: payload.new.grupo_asignado,
+              croquis_url: payload.new.croquis_url || null
             };
             setSecciones(prev => prev.map(s => s.id === secAct.id ? secAct : s).sort((a, b) => a.orden - b.orden));
           } else if (payload.eventType === 'DELETE') {
@@ -300,6 +304,22 @@ export default function useGestorTerritorios(targetCongId, esSimulacion, onCentr
     if(navigator.onLine) await supabase.from('secciones').update({ notas }).eq('id', id);
   };
 
+  const actualizarCroquisSeccionEnBD = async (id, croquisUrl) => {
+    if (!navigator.onLine) {
+      throw new Error('Sin conexión a internet.');
+    }
+    const { error } = await supabase
+      .from('secciones')
+      .update({ croquis_url: croquisUrl || null })
+      .eq('id', id);
+    if (error) throw error;
+
+    setSecciones(prev =>
+      prev.map(s => s.id === id ? { ...s, croquis_url: croquisUrl || null } : s)
+    );
+    return true;
+  };
+
   const actualizarDetallesSeccionEnBD = async (id, nombre, colorHex, grupoAsignado) => {
     if(navigator.onLine) {
       let valorGrupo = grupoAsignado ? String(grupoAsignado).trim() : null;
@@ -338,7 +358,7 @@ export default function useGestorTerritorios(targetCongId, esSimulacion, onCentr
     secciones, edificios, cargandoTerritorios, cargarTerritoriosYCasas,
     eliminarSeccionEnBD, asignarTerritorioEnBD, reiniciarTerritorioEnBD, actualizarNotasSeccionEnBD, completarTerritorioEntero,
     crearSeccionBD, crearEdificioBD, actualizarEdificioBD, eliminarEdificioBD, reordenarTerritorioEnBD,
-    actualizarDetallesSeccionEnBD, cambiarEstadoTerritorioBD,
+    actualizarDetallesSeccionEnBD, cambiarEstadoTerritorioBD, actualizarCroquisSeccionEnBD,
     modoAhorro, reactivarTiempoReal
   };
 }

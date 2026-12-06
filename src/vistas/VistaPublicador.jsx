@@ -4,13 +4,15 @@ import { supabase } from '../utilidades/clienteSupabase';
 import VisorMapa from '../componentes/VisorMapa';
 import MenuLateralPublicador from '../componentes/menu-lateral/MenuLateralPublicador';
 import CabeceraCongregacion from '../componentes/CabeceraCongregacion';
-import { Home, Map as MapIcon, X, BookmarkPlus, Share2 } from 'lucide-react';
+import { Home, Map as MapIcon, X, BookmarkPlus, Share2, Image as ImageIcon } from 'lucide-react';
 import useMarcadoresPersonales from '../hooks/modulos/useMarcadoresPersonales';
+import { obtenerCroquisLocal } from '../utilidades/croquisStorage';
 
 import { ModalInfoTachuela } from '../componentes/ModalTachuela';
 import { ModalFormularioRevisita, ModalInfoLecturaRevisita } from '../componentes/ModalesRevisita';
-// ★ IMPORTAMOS EL TUTORIAL
+// ★ IMPORTAMOS EL TUTORIAL Y EL VISOR DE CROQUIS
 import VistaTutorial from '../componentes/VistaTutorial';
+import VistaCroquis from '../componentes/VistaCroquis';
 
 import useBotonAtrasCelular from '../hooks/useBotonAtrasCelular';
 import { useAlertas } from '../context/ContextoAlertas';
@@ -51,15 +53,21 @@ export default function VistaPublicador() {
   const [revisitaEditando, setRevisitaEditando] = useState(null); 
   const [revisitaLectura, setRevisitaLectura] = useState(null);
 
-  // ★ ESTADO PARA EL TUTORIAL
+  // ★ ESTADO PARA EL TUTORIAL Y EL CROQUIS
   const [mostrandoTutorial, setMostrandoTutorial] = useState(false);
+  const [territorioCroquis, setTerritorioCroquis] = useState(null);
 
   const { mostrarConfirmacion } = useAlertas();
 
+  const territorioCroquisActivo = territorioCroquis
+    ? (secciones.find(s => s.id === territorioCroquis.id) || territorioCroquis)
+    : null;
+
   const manejarBotonAtras = useCallback(async (hayModalesAbiertos = false) => {
-    // ★ INTERCEPTAR EL TUTORIAL
-    if (mostrandoTutorial) {
+    // ★ INTERCEPTAR EL TUTORIAL Y EL CROQUIS
+    if (mostrandoTutorial || territorioCroquis) {
       setMostrandoTutorial(false);
+      setTerritorioCroquis(null);
       return false;
     }
 
@@ -107,7 +115,7 @@ export default function VistaPublicador() {
     return confirmarSalir;
     
   }, [
-    mostrandoTutorial, // ★ AÑADIDO A LAS DEPENDENCIAS
+    mostrandoTutorial, territorioCroquis, // ★ AÑADIDO A LAS DEPENDENCIAS
     menuAbierto, territorioLeido, casaLeida, tachuelaLeida, revisitaLectura, revisitaEditando,
     enModoRevisita, marcadorTemporal, mostrarConfirmacion
   ]);
@@ -185,7 +193,8 @@ export default function VistaPublicador() {
       const formateadas = (secs || []).map(item => ({
         id: item.id, nombre: item.nombre, colorHex: item.color_hex, 
         coordenadas: item.coordenadas, notas: item.notas, estado: item.estado,
-        orden: item.orden, grupo_asignado: item.grupo_asignado
+        orden: item.orden, grupo_asignado: item.grupo_asignado,
+        croquis_url: item.croquis_url || null
       }));
       
       setSecciones(formateadas);
@@ -352,6 +361,15 @@ export default function VistaPublicador() {
         />
       )}
 
+      {/* ★ RENDERIZAMOS EL VISOR DE CROQUIS (SOLO LECTURA) ★ */}
+      {territorioCroquisActivo && (
+        <VistaCroquis
+          territorio={territorioCroquisActivo}
+          puedeEditar={false}
+          alCerrar={() => setTerritorioCroquis(null)}
+        />
+      )}
+
       <CabeceraCongregacion 
         nombreCongregacion={congregacion.nombre} 
         alAbrirMenu={() => setMenuAbierto(true)} 
@@ -442,6 +460,12 @@ export default function VistaPublicador() {
         id={territorioLeido.id}
         enlaceCorto={congregacion?.enlace_corto}
         nombreCongregacion={congregacion?.nombre}
+        croquisUrl={territorioLeido.croquis_url}
+        alAbrirCroquis={() => {
+          const t = territorioLeido;
+          setTerritorioLeido(null);
+          setTerritorioCroquis(t);
+        }}
       />}
       
       {casaLeida && <ModalInfoLectura icono={<Home size={24} className="text-emerald-500" />} titulo={casaLeida.direccion} estado={casaLeida.estado} notas={casaLeida.notas} alCerrar={() => setCasaLeida(null)} />}
@@ -487,7 +511,20 @@ export default function VistaPublicador() {
   );
 }
 
-function ModalInfoLectura({ icono, titulo, estado, estadoColor, notas, grupo, alCerrar, esTerritorio, id, enlaceCorto, nombreCongregacion }) {
+function ModalInfoLectura({ icono, titulo, estado, estadoColor, notas, grupo, alCerrar, esTerritorio, id, enlaceCorto, nombreCongregacion, croquisUrl, alAbrirCroquis }) {
+  const [croquisDescargado, setCroquisDescargado] = useState(false);
+
+  useEffect(() => {
+    let activo = true;
+    setCroquisDescargado(false);
+    if (esTerritorio && id && croquisUrl) {
+      obtenerCroquisLocal(id, croquisUrl).then((local) => {
+        if (activo) setCroquisDescargado(Boolean(local));
+      });
+    }
+    return () => { activo = false; };
+  }, [esTerritorio, id, croquisUrl]);
+
   let color = estadoColor || 'text-slate-500';
   let textoEstado = estado || '';
   
@@ -543,6 +580,20 @@ function ModalInfoLectura({ icono, titulo, estado, estadoColor, notas, grupo, al
           </div>
 
           <div className="mt-6 flex flex-col gap-2">
+            {esTerritorio && croquisUrl && alAbrirCroquis && (
+              <button
+                onClick={alAbrirCroquis}
+                className="w-full py-3.5 bg-sky-50 dark:bg-sky-900/30 hover:bg-sky-100 text-sky-600 dark:text-sky-400 font-bold rounded-xl transition-colors flex justify-center items-center gap-2 border border-sky-200 dark:border-sky-800"
+              >
+                <ImageIcon size={16} /> Ver Croquis
+                {croquisDescargado && (
+                  <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-500 font-black">
+                    Offline
+                  </span>
+                )}
+              </button>
+            )}
+
             {esTerritorio && (
               <button 
                 onClick={compartirWhatsApp}

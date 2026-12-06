@@ -81,7 +81,7 @@ export default function VistaTutorial({ alCerrar, perfilUsuario }) {
     {
       id: 'progreso',
       titulo: 'Mi Progreso Mensual',
-      descripcion: 'Ve a "Mi Progreso Mensual" en el menú. Aquí verás un resumen de tu actividad: cuántas casas has tocado y cuántos territorios has completado. Además, tu esfuerzo desbloqueará animales virtuales para poblar tu Arca.',
+      descripcion: 'En "Mi Progreso Mensual" registra las horas y minutos de tu actividad; se acumulan en el total del mes y puedes consultarlos en el calendario. Solo tú puedes ver estos datos porque se guardan únicamente en tu dispositivo. Solo puedes corregir las horas del día actual. Usa "Exportar" para guardar un respaldo e "Importar" para recuperarlo si cambias de dispositivo o reinstalas la app.',
       gif: null,
       icono: <Sun size={18} />,
       clasesColor: 'text-amber-500 bg-amber-50 dark:bg-amber-900/20',
@@ -90,7 +90,7 @@ export default function VistaTutorial({ alCerrar, perfilUsuario }) {
     {
       id: 'perfil',
       titulo: 'Mi Perfil',
-      descripcion: 'En "Mi Perfil" puedes personalizar tu experiencia. Te permite actualizar tu nombre visible, solicitar el restablecimiento de tu contraseña, y ajustar opciones de pantalla.',
+      descripcion: 'En "Mi Perfil" puedes actualizar tu nombre visible, solicitar un correo para cambiar tu contraseña y elegir distintos modos de vista del mapa, incluidas varias vistas satelitales con o sin calles. También puedes mostrar u ocultar las calles y los nombres de lugares.',
       gif: null,
       icono: <User size={18} />,
       clasesColor: 'text-slate-500 bg-slate-100 dark:bg-slate-800',

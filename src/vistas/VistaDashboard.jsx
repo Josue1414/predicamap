@@ -26,6 +26,7 @@ import VistaArca from '../componentes/VistaArca';
 import MotorJuego from '../juego/MotorJuego';
 // ★ IMPORTAMOS EL TUTORIAL
 import VistaTutorial from '../componentes/VistaTutorial';
+import VistaCroquis from '../componentes/VistaCroquis';
 import useGestorProgreso from '../hooks/modulos/useGestorProgreso';
 import SeccionRegistroS13 from '../componentes/menu-lateral/SeccionRegistroS13';
 
@@ -56,6 +57,7 @@ export default function VistaDashboard() {
   const [mostrandoInforme, setMostrandoInforme] = useState(false);
   // ★ NUEVO ESTADO PARA EL TUTORIAL
   const [mostrandoTutorial, setMostrandoTutorial] = useState(false);
+  const [territorioCroquis, setTerritorioCroquis] = useState(null);
   
   const [nombreCongregacionUI, setNombreCongregacionUI] = useState('Cargando...');
   const [nombreNuevoSetup, setNombreNuevoSetup] = useState('');
@@ -88,7 +90,8 @@ export default function VistaDashboard() {
     asignarTerritorioEnBD, reiniciarTerritorioEnBD, actualizarNotasSeccionEnBD,
     eliminarCongregacionMasterBD, targetCongId, actualizarNombrePerfilBD, reordenarTerritorioEnBD,
     modoAhorro, reactivarTiempoReal, actualizarDetallesSeccionEnBD, estiloMapa, alCambiarEstiloMapa,
-    actualizarPermisoMiembroBD, actualizarPermisoCongregacionBD
+    actualizarPermisoMiembroBD, actualizarPermisoCongregacionBD,
+    actualizarCroquisSeccionEnBD
   } = useMapa();
 
   const { tachuelas, agregarTachuelaBD, eliminarTachuelaBD, editarTachuelaBD } = useGestorTachuelas(targetCongId);
@@ -118,6 +121,40 @@ export default function VistaDashboard() {
     if (territorio.grupo_asignado) return `Grupo ${territorio.grupo_asignado}`;
     const usuarioAsignado = usuariosEquipo.find(usuario => usuario.id === territorio.asignado_a);
     return usuarioAsignado?.nombre || (perfilUsuario?.id === territorio.asignado_a ? perfilUsuario.nombre : 'Sin asignar');
+  };
+
+  const puedeEditarCroquis = perfilUsuario?.rol === 'Administrador' || perfilUsuario?.rol === 'Administrador Mayor';
+  const territorioCroquisActivo = territorioCroquis
+    ? (secciones.find(s => s.id === territorioCroquis.id) || territorioCroquis)
+    : null;
+
+  const manejarGuardarCroquis = async (idTerritorio, nuevaUrl) => {
+    const tieneInternet = await verificarConexionReal();
+    if (!tieneInternet) {
+      mostrarAlerta("Sin conexión", "No se pudo actualizar el croquis porque no tienes internet.", "warning");
+      return false;
+    }
+
+    try {
+      const territorio = secciones.find(sec => sec.id === idTerritorio);
+      await actualizarCroquisSeccionEnBD(idTerritorio, nuevaUrl);
+      setTerritorioSeleccionado(prev => (prev && prev.id === idTerritorio ? { ...prev, croquis_url: nuevaUrl || null } : prev));
+
+      if (perfilUsuario && territorio) {
+        registrarLog(
+          perfilUsuario.id,
+          nuevaUrl ? 'Croquis Actualizado' : 'Croquis Eliminado',
+          'territorio',
+          nuevaUrl
+            ? `Se actualizó el croquis del territorio "${territorio.nombre}".`
+            : `Se eliminó el croquis del territorio "${territorio.nombre}".`
+        );
+      }
+      return true;
+    } catch (error) {
+      mostrarAlerta("Error", error.message || "No se pudo guardar el croquis.", "danger");
+      return false;
+    }
   };
 
   const manejarCompletarTerritorio = async (id) => {
@@ -396,12 +433,13 @@ export default function VistaDashboard() {
 
   const manejarBotonAtras = useCallback(async (hayModalesAbiertos = false) => {
     // ★ INTERCEPTAMOS TODOS LOS MODALES DE PANTALLA COMPLETA
-    if (mostrandoArca || mostrandoMinijuego || mostrandoS13 || mostrandoInforme || mostrandoTutorial) {
+    if (mostrandoArca || mostrandoMinijuego || mostrandoS13 || mostrandoInforme || mostrandoTutorial || territorioCroquis) {
       setMostrandoArca(false);
       setMostrandoMinijuego(false);
       setMostrandoS13(false);
       setMostrandoInforme(false);
       setMostrandoTutorial(false);
+      setTerritorioCroquis(null);
       return false;
     }
 
@@ -452,8 +490,8 @@ export default function VistaDashboard() {
     return confirmarSalir;
     
   }, [
-    // ★ AÑADIMOS mostrandoTutorial a las dependencias
-    mostrandoArca, mostrandoMinijuego, mostrandoS13, mostrandoInforme, mostrandoTutorial,
+    // ★ AÑADIMOS mostrandoTutorial y territorioCroquis a las dependencias
+    mostrandoArca, mostrandoMinijuego, mostrandoS13, mostrandoInforme, mostrandoTutorial, territorioCroquis,
     menuAbierto, territorioSeleccionado, edificioSeleccionado, tachuelaLeida, revisitaLectura, revisitaEditando, revisitaExpandida,
     enModoTrazado, enModoEdificios, enModoTachuela, enModoRevisita, tachuelaTemporal, marcadorRevisitaTemporal,
     cancelarTrazadoYSalir, limpiarModo, mostrarConfirmacion
@@ -512,6 +550,15 @@ export default function VistaDashboard() {
         />
       )}
 
+      {territorioCroquisActivo && (
+        <VistaCroquis
+          territorio={territorioCroquisActivo}
+          puedeEditar={puedeEditarCroquis}
+          alGuardarCroquis={manejarGuardarCroquis}
+          alCerrar={() => setTerritorioCroquis(null)}
+        />
+      )}
+
       <CelebracionMeta />
 
       {mostrarModalBienvenida && (
@@ -567,10 +614,9 @@ export default function VistaDashboard() {
         pagina={pagina}
         totalPaginas={totalPaginas}
         alCambiarPagina={cambiarPagina}
-
         estiloMapa={estiloMapa}
         alCambiarEstiloMapa={alCambiarEstiloMapa}
-        
+
         registrarAsignacionS13={registrarAsignacionS13}
         
         alAbrirArca={() => {
@@ -616,6 +662,7 @@ export default function VistaDashboard() {
         alCompletar={manejarCompletarTerritorio} 
         alReiniciar={manejarReiniciarTerritorio} 
         alGuardarNotas={actualizarNotasSeccionEnBD}
+        alAbrirCroquis={(t) => { setTerritorioSeleccionado(null); setTerritorioCroquis(t); }}
         nombreCongregacion={congregacionActiva?.nombre}
         enlaceCorto={congregacionActiva?.enlace_corto}
       />

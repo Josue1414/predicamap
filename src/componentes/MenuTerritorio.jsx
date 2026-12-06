@@ -1,7 +1,8 @@
 // src/componentes/MenuTerritorio.jsx
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../utilidades/clienteSupabase';
-import { X, CheckCircle2, RefreshCcw, Save, Map, CalendarCheck, History, ChevronDown, Share2 } from 'lucide-react';
+import { X, CheckCircle2, RefreshCcw, Save, Map, CalendarCheck, History, ChevronDown, Share2, Image as ImageIcon } from 'lucide-react';
+import { obtenerCroquisLocal } from '../utilidades/croquisStorage';
 
 export default function MenuTerritorio({
   territorio,
@@ -11,6 +12,7 @@ export default function MenuTerritorio({
   alCompletar,
   alReiniciar,
   alGuardarNotas,
+  alAbrirCroquis,
   nombreCongregacion = 'Local',
   enlaceCorto = '' 
 }) {
@@ -19,9 +21,21 @@ export default function MenuTerritorio({
   const [fechasCompletado, setFechasCompletado] = useState([]);
   const [cargandoHistorial, setCargandoHistorial] = useState(true);
   const [historialAbierto, setHistorialAbierto] = useState(false);
+  const [croquisDescargado, setCroquisDescargado] = useState(false);
 
   useEffect(() => {
     if (territorio) setNotasTemp(territorio.notas || '');
+  }, [territorio]);
+
+  useEffect(() => {
+    let activo = true;
+    setCroquisDescargado(false);
+    if (territorio?.id && territorio?.croquis_url) {
+      obtenerCroquisLocal(territorio.id, territorio.croquis_url).then((local) => {
+        if (activo) setCroquisDescargado(Boolean(local));
+      });
+    }
+    return () => { activo = false; };
   }, [territorio]);
 
   useEffect(() => {
@@ -75,6 +89,8 @@ export default function MenuTerritorio({
   const faltanCasas = totalCasas > 0 && casasCompletadas < totalCasas;
   const estaTerminadoOficialmente = territorio.estado === 'completado' && !faltanCasas;
   const esCapitanYSuperior = perfilUsuario?.rol === 'Capitán' || perfilUsuario?.rol === 'Administrador' || perfilUsuario?.rol === 'Administrador Mayor';
+  const esAdminCroquis = perfilUsuario?.rol === 'Administrador' || perfilUsuario?.rol === 'Administrador Mayor';
+  const tieneCroquis = Boolean(territorio.croquis_url);
 
   const manejarGuardar = () => {
     alGuardarNotas(territorio.id, notasTemp);
@@ -119,7 +135,6 @@ export default function MenuTerritorio({
           <div className="flex justify-between items-start border-b border-slate-100 dark:border-slate-800 pb-4">
             <div className="flex-1 pr-4">
               <h3 className="font-bold text-xl text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                <Map size={20} className="text-indigo-500 shrink-0" /> 
                 <span className="leading-tight">{territorio.nombre}</span>
                 
                 {/* BOTÓN DE COMPARTIR DISCRETO AL LADO DEL TÍTULO */}
@@ -222,6 +237,25 @@ export default function MenuTerritorio({
           </div>
 
           <div className="grid grid-cols-1 gap-2 pt-2">
+            {(tieneCroquis || esAdminCroquis) && alAbrirCroquis && (
+              <button
+                onClick={() => alAbrirCroquis(territorio)}
+                className={`flex justify-center items-center gap-2 py-3 rounded-xl font-bold text-sm transition-colors border ${
+                  tieneCroquis
+                    ? 'bg-sky-50 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400 hover:bg-sky-100 border-sky-200 dark:border-sky-800'
+                    : 'bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 hover:text-indigo-500 border-dashed border-slate-300 dark:border-slate-700'
+                }`}
+              >
+                <ImageIcon size={16} />
+                {tieneCroquis ? 'Ver Croquis' : 'Agregar Croquis (Admin)'}
+                {tieneCroquis && croquisDescargado && (
+                  <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-500 font-black">
+                    Offline
+                  </span>
+                )}
+              </button>
+            )}
+
             <button 
               disabled={estaTerminadoOficialmente} 
               onClick={() => { alCompletar(territorio.id); alCerrar(); }} 

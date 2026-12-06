@@ -7,7 +7,7 @@ import { useAlertas } from '../../context/ContextoAlertas'; // ★ IMPORTAMOS LA
 
 export default function SeccionMiPerfil({
   perfilUsuario,
-  manejarRestablecerPassword,
+  manejarCambiarPassword,
   actualizarNombrePerfilBD, 
   alCerrar,
   acordeonActivo,
@@ -17,7 +17,7 @@ export default function SeccionMiPerfil({
   mostrarLugares,
   alCambiarMostrarLugares,
   estiloMapa,
-  alCambiarEstiloMapa
+  alCambiarEstiloMapa,
 }) {
   const [editandoNombre, setEditandoNombre] = useState(false);
   const [nombreTemp, setNombreTemp] = useState('');
@@ -79,7 +79,6 @@ export default function SeccionMiPerfil({
   };
 
   const estaAbierta = acordeonActivo === 'mi_perfil';
-
   const opcionesMapa = [
     { id: 'satelite_hibrido', label: 'Satélite (Con Calles)', icono: '🌍' },
     { id: 'satelite_puro', label: 'Satélite (Sin Calles)', icono: '🛰️' },
@@ -145,8 +144,8 @@ export default function SeccionMiPerfil({
             </div>
             
             <div className="pt-2">
-              <button onClick={manejarRestablecerPassword} className="w-full py-3 bg-white dark:bg-slate-950 border border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-400 dark:hover:bg-indigo-900/30 rounded-xl font-bold flex justify-center items-center gap-2 transition-colors shadow-sm">
-                <Key size={16} /> Restablecer Contraseña
+              <button onClick={manejarCambiarPassword} className="w-full py-3 bg-white dark:bg-slate-950 border border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-400 dark:hover:bg-indigo-900/30 rounded-xl font-bold flex justify-center items-center gap-2 transition-colors shadow-sm">
+                <Key size={16} /> Cambiar tu contraseña
               </button>
             </div>
           </div>
@@ -161,7 +160,7 @@ export default function SeccionMiPerfil({
               <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 mb-3">
                 <Map size={14} className="text-slate-400" /> Elige el Estilo de Vista
               </label>
-              
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {opcionesMapa.map((opcion) => {
                   const estaSeleccionado = estiloMapa === opcion.id;
@@ -170,8 +169,8 @@ export default function SeccionMiPerfil({
                       key={opcion.id}
                       onClick={() => alCambiarEstiloMapa(opcion.id)}
                       className={`flex items-center gap-3 p-3 rounded-xl border-2 transition-all duration-200 text-left ${
-                        estaSeleccionado 
-                          ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 dark:border-indigo-400 shadow-sm' 
+                        estaSeleccionado
+                          ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 dark:border-indigo-400 shadow-sm'
                           : 'border-slate-100 bg-white dark:bg-slate-900 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-800'
                       }`}
                     >
@@ -188,7 +187,7 @@ export default function SeccionMiPerfil({
               </div>
             </div>
 
-            <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm mt-4">
+            <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
               <label className="flex items-center gap-3 text-sm font-bold text-slate-700 dark:text-slate-300 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
                 <input 
                   type="checkbox" 

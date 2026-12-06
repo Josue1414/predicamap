@@ -142,7 +142,7 @@ export default function MenuLateral({
 
   const territoriosOrdenados = seccionesGuardadas || [];
 
-  const manejarRestablecerPassword = async () => {
+  const manejarCambiarPassword = async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user?.email) return;
@@ -150,7 +150,7 @@ export default function MenuLateral({
         redirectTo: `${window.location.origin}/recuperar`,
       });
       if (error) throw error;
-      alert("📧 Se ha enviado un correo de recuperación para reconfigurar la contraseña.");
+      alert("📧 Se ha enviado un correo para cambiar tu contraseña.");
     } catch (error) { alert("Error: " + error.message); }
   };
 
@@ -354,12 +354,11 @@ export default function MenuLateral({
           <div className="text-[10px] font-black uppercase text-slate-400 tracking-wider mb-2 mt-6 px-1">Cuenta e Historial</div>
           
           <SeccionMiPerfil 
-            perfilUsuario={perfilUsuario} manejarRestablecerPassword={manejarRestablecerPassword} alCerrar={alCerrar} 
+            perfilUsuario={perfilUsuario} manejarCambiarPassword={manejarCambiarPassword} alCerrar={alCerrar}
             acordeonActivo={acordeonActivo} alternarAcordeon={alternarAcordeon} actualizarNombrePerfilBD={actualizarNombrePerfilBD}
             mostrarCalles={mostrarCalles} alCambiarMostrarCalles={alCambiarMostrarCalles}
             mostrarLugares={mostrarLugares} alCambiarMostrarLugares={alCambiarMostrarLugares}
-            estiloMapa={estiloMapa}
-            alCambiarEstiloMapa={alCambiarEstiloMapa}
+            estiloMapa={estiloMapa} alCambiarEstiloMapa={alCambiarEstiloMapa}
           />
 
           {/* BOTÓN DEL TUTORIAL */}

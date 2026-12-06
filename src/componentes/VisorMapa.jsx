@@ -1,13 +1,15 @@
 // src/componentes/VisorMapa.jsx
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import Map, { NavigationControl, GeolocateControl, Marker, Source, Layer } from 'react-map-gl/maplibre';
+import MapaGL, { NavigationControl, GeolocateControl, Marker, Source, Layer } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Info, LocateFixed } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { useAlertas } from '../context/ContextoAlertas';
+import useGpsMapa from '../hooks/useGpsMapa';
+import ControlGpsMapa, { MarcadorUbicacion } from './ControlGpsMapa';
 
 // 👇👇👇 ZONA DE AJUSTES MANUALES DE ELEMENTOS 👇👇👇
 const ZOOM_MOSTRAR_ETIQUETAS = 14; 
-const ZOOM_MOSTRAR_CASAS = 17;     
+const ZOOM_MOSTRAR_CASAS = 16;     
 const ZOOM_MOSTRAR_TACHUELAS = 14; 
 const ZOOM_MAXIMO = 22;
 const ZOOM_INICIO_AUMENTO_PUNTOS = 15;
@@ -71,17 +73,22 @@ export default function VisorMapa({
   const mapRef = useRef(null);
   
   const [zoomLocal, setZoomLocal] = useState(zoomInicial || ZOOM_INICIO_VUELO);
+  const [bearingLocal, setBearingLocal] = useState(0);
   const [mostrarLeyenda, setMostrarLeyenda] = useState(true);
 
-  const [rastreando, setRastreando] = useState(false);
-  const [miUbicacion, setMiUbicacion] = useState(null);
+  const {
+    modoGps,
+    miUbicacion,
+    direccionGps,
+    seleccionarModoGps,
+    pausarSeguimiento
+  } = useGpsMapa(mapRef, mostrarAlerta);
   
   const [mapaCargado, setMapaCargado] = useState(false);
   const [permitirVuelosSecundarios, setPermitirVuelosSecundarios] = useState(false);
 
   const [estiloAviso, setEstiloAviso] = useState(() => localStorage.getItem('pm_estilo_aviso') || '📌');
 
-  const hasFlownGPS = useRef(false);
   const hasFlownInitial = useRef(false);
   
   // Referencia para evitar que el mapa rebote si el centro no ha cambiado
@@ -176,36 +183,6 @@ export default function VisorMapa({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [centroActual, permitirVuelosSecundarios]); 
 
-  useEffect(() => {
-    let watchId;
-    if (rastreando) {
-      if ("geolocation" in navigator) {
-        watchId = navigator.geolocation.watchPosition(
-          (pos) => {
-            const { latitude, longitude } = pos.coords;
-            setMiUbicacion([latitude, longitude]);
-            if (!hasFlownGPS.current && mapRef.current) {
-              mapRef.current.flyTo({ center: [longitude, latitude], zoom: 18, duration: 1500 });
-              hasFlownGPS.current = true;
-            }
-          },
-          (err) => {
-            mostrarAlerta("GPS no disponible", "⚠️ Verifica que el GPS esté encendido y Chrome/Safari tenga permisos.", "warning");
-            setRastreando(false);
-          },
-          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-        );
-      } else {
-        mostrarAlerta("Error", "Tu dispositivo no soporta geolocalización.", "danger");
-        setRastreando(false);
-      }
-    } else {
-      setMiUbicacion(null);
-      hasFlownGPS.current = false;
-    }
-    return () => { if (watchId) navigator.geolocation.clearWatch(watchId); };
-  }, [rastreando, mostrarAlerta]);
-
   const mapStyleJSON = useMemo(() => {
     let urlFondoActivo = "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"; 
     if (estiloMapa === 'satelite_hibrido') urlFondoActivo = "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}";
@@ -288,15 +265,7 @@ export default function VisorMapa({
 
       <div className="absolute top-4 right-4 z-[1000] flex flex-col items-end gap-2 pointer-events-none">
         <div className="flex flex-col gap-2 pointer-events-auto mt-10">
-          <button 
-            onClick={() => setRastreando(!rastreando)}
-            className={`p-2.5 rounded-xl shadow-xl border flex items-center justify-center transition-all active:scale-95 ${
-              rastreando ? 'bg-blue-600 text-white border-blue-700' : 'bg-white/90 text-slate-600 border-slate-200'
-            }`}
-            title={rastreando ? "Detener GPS" : "Mi Ubicación"}
-          >
-            <LocateFixed size={18} />
-          </button>
+          <ControlGpsMapa modoGps={modoGps} alSeleccionarModo={seleccionarModoGps} />
 
           <button 
             onClick={() => setMostrarLeyenda(!mostrarLeyenda)}
@@ -321,7 +290,7 @@ export default function VisorMapa({
         )}
       </div>
 
-      <Map
+      <MapaGL
         ref={mapRef}
         initialViewState={{
           longitude: centroInicial[1],
@@ -333,8 +302,10 @@ export default function VisorMapa({
         onLoad={() => setMapaCargado(true)} 
         onMove={evt => {
           setZoomLocal(evt.viewState.zoom);
+          setBearingLocal(evt.viewState.bearing || 0);
           if(setZoomActual) setZoomActual(evt.viewState.zoom);
         }}
+        onDragStart={pausarSeguimiento}
         onClick={manejarClickMapa}
         mapStyle={mapStyleJSON}
         style={{ width: '100%', height: '100%' }}
@@ -508,16 +479,14 @@ export default function VisorMapa({
           </Marker>
         )}
 
-        {miUbicacion && (
-          <Marker longitude={miUbicacion[1]} latitude={miUbicacion[0]} anchor="center">
-            <div className="relative flex items-center justify-center">
-              <div className="absolute w-9 h-9 bg-blue-500 rounded-full opacity-25 animate-ping" />
-              <div className="w-3.5 h-3.5 bg-blue-500 border-2 border-white rounded-full shadow-md z-10" />
-            </div>
-          </Marker>
-        )}
+        <MarcadorUbicacion
+          ubicacion={miUbicacion}
+          direccion={direccionGps}
+          bearingMapa={bearingLocal}
+          siguiendo={modoGps === 'seguir'}
+        />
 
-      </Map>
+      </MapaGL>
     </div>
   );
 }

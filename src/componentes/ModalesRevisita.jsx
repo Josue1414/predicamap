@@ -38,7 +38,10 @@ export function ModalFormularioRevisita({ marcadorEditando, alGuardar, alCancela
             </div>
             <div>
               <label className="block text-[11px] font-bold text-slate-500 mb-1">Día programado (Opcional)</label>
-              <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-sm focus:outline-none focus:border-purple-500 text-slate-800 dark:text-slate-100" />
+              <div className="relative">
+                <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl p-3 pr-11 text-sm focus:outline-none focus:border-purple-500 text-slate-800 dark:text-slate-100" />
+                <CalendarDays size={18} aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-purple-600 dark:text-purple-300 pointer-events-none" />
+              </div>
             </div>
             <div>
               <label className="block text-[11px] font-bold text-slate-500 mb-1">Observaciones / Hora</label>
