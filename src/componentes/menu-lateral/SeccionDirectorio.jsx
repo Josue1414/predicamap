@@ -5,6 +5,88 @@ import VentanaFlotante from '../VentanaFlotante';
 import { useAlertas } from '../../context/ContextoAlertas'; 
 import { supabase } from '../../utilidades/clienteSupabase';
 
+function PermisosGeneralesCongregacion({ congregacionActiva, alActualizarPermisoCongregacion }) {
+  const [permisosGuardados, setPermisosGuardados] = useState({
+    permiso_precursores_editar: congregacionActiva.permiso_precursores_editar ?? false,
+    permiso_capitanes_sembrar: congregacionActiva.permiso_capitanes_sembrar ?? true
+  });
+  const [permisosBorrador, setPermisosBorrador] = useState(permisosGuardados);
+  const [guardandoPermisos, setGuardandoPermisos] = useState(false);
+
+  const hayCambios = Object.keys(permisosGuardados).some(campo => permisosBorrador[campo] !== permisosGuardados[campo]);
+
+  const manejarGuardarPermisos = async () => {
+    if (!alActualizarPermisoCongregacion || guardandoPermisos) return;
+    setGuardandoPermisos(true);
+    try {
+      const guardado = await alActualizarPermisoCongregacion(permisosBorrador);
+      if (guardado) setPermisosGuardados(permisosBorrador);
+    } finally {
+      setGuardandoPermisos(false);
+    }
+  };
+
+  return (
+    <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+      <p className="text-xs font-bold text-slate-500 mb-3 uppercase tracking-wider flex items-center gap-2">
+        <Settings2 size={16} className="text-slate-400" /> Permisos Generales
+      </p>
+      <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
+        <label className="flex items-center justify-between cursor-pointer group">
+          <div className="flex flex-col">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-300 group-hover:text-emerald-600 transition-colors">Precursores pueden editar calles</span>
+            <span className="text-[10px] text-slate-500">Permite cambiar casas a verde o rojo.</span>
+          </div>
+          <input
+            type="checkbox"
+            className="w-5 h-5 accent-emerald-600 rounded cursor-pointer shrink-0"
+            checked={permisosBorrador.permiso_precursores_editar}
+            disabled={guardandoPermisos}
+            onChange={(e) => setPermisosBorrador(prev => ({ ...prev, permiso_precursores_editar: e.target.checked }))}
+          />
+        </label>
+
+        <div className="h-px bg-slate-200 dark:bg-slate-700 w-full"></div>
+
+        <label className="flex items-center justify-between cursor-pointer group">
+          <div className="flex flex-col">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-300 group-hover:text-indigo-600 transition-colors">Capitanes pueden sembrar casas</span>
+            <span className="text-[10px] text-slate-500">Habilita el modo de trazado para ellos.</span>
+          </div>
+          <input
+            type="checkbox"
+            className="w-5 h-5 accent-indigo-600 rounded cursor-pointer shrink-0"
+            checked={permisosBorrador.permiso_capitanes_sembrar}
+            disabled={guardandoPermisos}
+            onChange={(e) => setPermisosBorrador(prev => ({ ...prev, permiso_capitanes_sembrar: e.target.checked }))}
+          />
+        </label>
+
+        {hayCambios && (
+          <div className="flex gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setPermisosBorrador({ ...permisosGuardados })}
+              disabled={guardandoPermisos}
+              className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={manejarGuardarPermisos}
+              disabled={guardandoPermisos}
+              className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+            >
+              {guardandoPermisos ? 'Guardando...' : 'Guardar cambios'}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function SeccionDirectorio({
   visible,
   esAdminOperativo,
@@ -97,12 +179,6 @@ export default function SeccionDirectorio({
     }
   };
 
-  const manejarCambioPermisoGeneral = (campo, valor) => {
-    if (alActualizarPermisoCongregacion) {
-      alActualizarPermisoCongregacion(campo, valor);
-    }
-  };
-
   return (
     <div className="mb-2">
       <button 
@@ -153,43 +229,12 @@ export default function SeccionDirectorio({
           )}
 
           {/* PERMISOS GENERALES DE CONGREGACIÓN (SOLO ADMIN) */}
-          {esAdmin && congregacionActiva && (
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
-              <p className="text-xs font-bold text-slate-500 mb-3 uppercase tracking-wider flex items-center gap-2">
-                <Settings2 size={16} className="text-slate-400" /> Permisos Generales
-              </p>
-              <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
-                
-                <label className="flex items-center justify-between cursor-pointer group">
-                  <div className="flex flex-col">
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 group-hover:text-emerald-600 transition-colors">Precursores pueden editar calles</span>
-                    <span className="text-[10px] text-slate-500">Permite cambiar casas a verde o rojo.</span>
-                  </div>
-                  <input 
-                    type="checkbox" 
-                    className="w-5 h-5 accent-emerald-600 rounded cursor-pointer shrink-0" 
-                    checked={congregacionActiva.permiso_precursores_editar ?? false} 
-                    onChange={(e) => manejarCambioPermisoGeneral('permiso_precursores_editar', e.target.checked)} 
-                  />
-                </label>
-
-                <div className="h-px bg-slate-200 dark:bg-slate-700 w-full"></div>
-
-                <label className="flex items-center justify-between cursor-pointer group">
-                  <div className="flex flex-col">
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 group-hover:text-indigo-600 transition-colors">Capitanes pueden sembrar casas</span>
-                    <span className="text-[10px] text-slate-500">Habilita el modo de trazado para ellos.</span>
-                  </div>
-                  <input 
-                    type="checkbox" 
-                    className="w-5 h-5 accent-indigo-600 rounded cursor-pointer shrink-0" 
-                    checked={congregacionActiva.permiso_capitanes_sembrar ?? true} 
-                    onChange={(e) => manejarCambioPermisoGeneral('permiso_capitanes_sembrar', e.target.checked)} 
-                  />
-                </label>
-
-              </div>
-            </div>
+          {esAdmin && congregacionActiva && estaAbierta && (
+            <PermisosGeneralesCongregacion
+              key={congregacionActiva.id}
+              congregacionActiva={congregacionActiva}
+              alActualizarPermisoCongregacion={alActualizarPermisoCongregacion}
+            />
           )}
 
           {/* LISTA DE EQUIPO */}

@@ -21,6 +21,8 @@ export default function MenuEdificio({
   const esAdmin = perfilUsuario?.rol === 'Administrador' || perfilUsuario?.rol === 'Administrador Mayor';
   const esCapitanYSuperior = esAdmin || perfilUsuario?.rol === 'Capitán';
   const esPrecursor = perfilUsuario?.rol === 'Precursor' || perfilUsuario?.rol === 'Precursor Especial';
+  const permisoCapitanesSembrar = congregacionActiva?.permiso_capitanes_sembrar !== false;
+  const puedeEditarIdentificador = esAdmin || (perfilUsuario?.rol === 'Capitán' && permisoCapitanesSembrar);
   const esCalle = edificio.tipo_edificio === 'calle';
   const esNoVisitar = edificio.estado === 'no_responde';
   const esNuevoEdificio = !edificio.id;
@@ -52,7 +54,7 @@ export default function MenuEdificio({
           
           <div className="flex justify-between items-start">
             <div className="flex-1 pr-4">
-              {esCapitanYSuperior ? (
+              {puedeEditarIdentificador ? (
                 modoEdicionDir ? (
                   <div className="flex flex-col animate-fade-in">
                     <label className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-1">Editando Identificador</label>
@@ -173,7 +175,7 @@ export default function MenuEdificio({
           </div>
 
           <div className="flex gap-2 pt-2">
-            {esCapitanYSuperior && edificio.id && (
+            {puedeEditarIdentificador && edificio.id && (
               <button onClick={() => alEliminar(edificio.id)} className="flex items-center justify-center p-3.5 bg-rose-50 border border-rose-200 text-rose-600 rounded-xl transition-all">
                 <Trash2 size={18} />
               </button>

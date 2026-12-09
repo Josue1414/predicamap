@@ -1,0 +1,4242 @@
+<?xml version="1.0" encoding="utf-8"?>
+<repomix>
+  <file_summary>
+    <purpose>Contexto autocontenido del modulo de juego para asistentes de IA. Incluye la estructura y el contenido completo de los archivos de src/juego.</purpose>
+    <scope>Solo src/juego; no incluye integraciones externas, archivos de otras carpetas ni recursos binarios fuera de esta carpeta.</scope>
+    <usage>Usa las rutas de cada archivo para localizar el codigo fuente. Trata este paquete como contexto de solo lectura y aplica cambios en los archivos originales.</usage>
+  </file_summary>
+  <directory_structure>
+    <file>src/juego/audioArca.js</file>
+    <file>src/juego/cargadorSprites.js</file>
+    <file>src/juego/ControlesMoviles.jsx</file>
+    <file>src/juego/EstilosJuego.css</file>
+    <file>src/juego/ia/animales.js</file>
+    <file>src/juego/ia/familiares.js</file>
+    <file>src/juego/ia/pathfinding.js</file>
+    <file>src/juego/iaEntidades.js</file>
+    <file>src/juego/iaLupislupis.js</file>
+    <file>src/juego/mapaArca.js</file>
+    <file>src/juego/MotorJuego.jsx</file>
+    <file>src/juego/renderizadorArca.js</file>
+    <file>src/juego/sprites/animales.js</file>
+    <file>src/juego/sprites/cacheAssets.js</file>
+    <file>src/juego/sprites/canvas.js</file>
+    <file>src/juego/sprites/lupislupis.js</file>
+    <file>src/juego/sprites/personajes.js</file>
+    <file>src/juego/sprites/pisos.js</file>
+    <file>src/juego/sprites/props.js</file>
+    <file>src/juego/trivia/index.js</file>
+    <file>src/juego/trivia/ModalTriviaArca.jsx</file>
+    <file>src/juego/trivia/preguntasAlto.js</file>
+    <file>src/juego/trivia/preguntasBajo.js</file>
+    <file>src/juego/trivia/preguntasMedio.js</file>
+    <file>src/juego/trivia/useProgresoTrivia.js</file>
+  </directory_structure>
+  <files>
+    <file path="src/juego/audioArca.js">// src/juego/audioArca.js
+export function crearAudioArca() {
+  return {
+    activo: false,
+    ctx: null,
+    init() {
+      if (!this.ctx &amp;&amp; typeof window !== 'undefined') {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx &amp;&amp; this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() =&gt; {});
+      }
+    },
+    tono(freq, dur, tipo = 'sine', vol = 0.045, delay = 0) {
+      if (!this.activo) return;
+      this.init();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = tipo;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    },
+    chime() {
+      this.tono(523.25, 0.14, 'triangle', 0.045, 0);
+      this.tono(659.25, 0.16, 'triangle', 0.045, 0.08);
+      this.tono(783.99, 0.22, 'triangle', 0.045, 0.16);
+    },
+    campana() {
+      this.tono(880, 0.18, 'triangle', 0.05, 0);
+      this.tono(1174.66, 0.25, 'triangle', 0.04, 0.09);
+    },
+    pop() {
+      this.tono(420, 0.08, 'sine', 0.04, 0);
+    },
+    paloma() {
+      this.tono(587.33, 0.18, 'sine', 0.045, 0);
+      this.tono(698.46, 0.22, 'sine', 0.045, 0.14);
+      this.tono(880.0, 0.30, 'sine', 0.045, 0.28);
+    }
+  };
+}</file>
+    <file path="src/juego/cargadorSprites.js">// Fachada publica del cargador de sprites del Arca.
+import { LISTA_ANIMALES } from '../utilidades/animalitos';
+import { precargarAssetsPNG } from './sprites/cacheAssets';
+import { generarSpriteSheetAnimal } from './sprites/animales';
+import { generarPropsSprites } from './sprites/props';
+import { generarSpriteNoe } from './sprites/personajes';
+import { preRenderizarPiso } from './sprites/pisos';
+
+export { cargarImagenCache, precargarAssetsPNG, obtenerFondoPNGPiso } from './sprites/cacheAssets';
+export { px, sombraOval } from './sprites/canvas';
+export { generarSpriteSheetAnimal, dibujarSpriteAnimal } from './sprites/animales';
+export { generarPropsSprites } from './sprites/props';
+export { generarSpriteNoe, dibujarSpriteNoe, dibujarFamiliar } from './sprites/personajes';
+export { dibujarLupislupis } from './sprites/lupislupis';
+export { preRenderizarPiso } from './sprites/pisos';
+
+export function generarAssetsIniciales() {
+  precargarAssetsPNG();
+  const props = generarPropsSprites();
+  const noe = generarSpriteNoe();
+  const animales = {};
+  LISTA_ANIMALES.forEach((a) =&gt; {
+    animales[a.id] = {
+      M: generarSpriteSheetAnimal(a.id, 'M'),
+      F: generarSpriteSheetAnimal(a.id, 'F')
+    };
+  });
+  const fondos = { 1: preRenderizarPiso(1), 2: preRenderizarPiso(2), 3: preRenderizarPiso(3) };
+  return { props, noe, animales, fondos };
+}
+</file>
+    <file path="src/juego/ControlesMoviles.jsx">// src/juego/ControlesMoviles.jsx
+export default function ControlesMoviles({ alCambiarDireccion, alAccion, etiquetaAccion }) {
+  const crearEventos = (dir) =&gt; ({
+    onPointerDown: (e) =&gt; {
+      e.preventDefault();
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      alCambiarDireccion?.(dir, true);
+    },
+    onPointerUp: (e) =&gt; {
+      e.preventDefault();
+      alCambiarDireccion?.(dir, false);
+    },
+    onPointerCancel: () =&gt; alCambiarDireccion?.(dir, false),
+    onPointerLeave: () =&gt; alCambiarDireccion?.(dir, false)
+  });
+
+  return (
+    &lt;section className="w-full max-w-6xl flex items-center justify-between px-3 pt-1 pb-2 sm:hidden shrink-0"&gt;
+      &lt;div className="grid grid-cols-3 gap-1 w-32 h-32"&gt;
+        &lt;div /&gt;
+        &lt;button type="button" className="arca-dpad-btn rounded-xl flex items-center justify-center text-base font-bold" aria-label="Arriba" {...crearEventos('up')}&gt;▲&lt;/button&gt;
+        &lt;div /&gt;
+        &lt;button type="button" className="arca-dpad-btn rounded-xl flex items-center justify-center text-base font-bold" aria-label="Izquierda" {...crearEventos('left')}&gt;◀&lt;/button&gt;
+        &lt;div className="rounded-xl bg-[#241811] border border-[#4a3222] flex items-center justify-center text-[10px] text-amber-500/60"&gt;✦&lt;/div&gt;
+        &lt;button type="button" className="arca-dpad-btn rounded-xl flex items-center justify-center text-base font-bold" aria-label="Derecha" {...crearEventos('right')}&gt;▶&lt;/button&gt;
+        &lt;div /&gt;
+        &lt;button type="button" className="arca-dpad-btn rounded-xl flex items-center justify-center text-base font-bold" aria-label="Abajo" {...crearEventos('down')}&gt;▼&lt;/button&gt;
+        &lt;div /&gt;
+      &lt;/div&gt;
+
+      &lt;div className="flex flex-col items-center gap-1 pr-1"&gt;
+        &lt;button
+          type="button"
+          onClick={alAccion}
+          className="arca-action-btn w-20 h-20 rounded-full flex flex-col items-center justify-center text-white font-extrabold text-[11px] tracking-wide"
+        &gt;
+          &lt;span className="text-lg leading-none mb-0.5"&gt;✨&lt;/span&gt;
+          &lt;span&gt;ACCIÓN&lt;/span&gt;
+        &lt;/button&gt;
+        &lt;span className="text-[10px] text-amber-200/80 font-semibold max-w-[120px] truncate text-center"&gt;
+          {etiquetaAccion || 'Interactuar'}
+        &lt;/span&gt;
+      &lt;/div&gt;
+    &lt;/section&gt;
+  );
+}</file>
+    <file path="src/juego/EstilosJuego.css">/* src/juego/EstilosJuego.css */
+.arca-juego {
+  background: radial-gradient(circle at top, #2a1c13 0%, #100a07 100%);
+  color: #f8f1e5;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.arca-juego canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+}
+
+.arca-arcade-frame {
+  background: #1e130c;
+  border: 3px solid #6b462c;
+  box-shadow:
+    0 0 0 2px #120b07,
+    0 16px 35px rgba(0, 0, 0, 0.72),
+    inset 0 0 20px rgba(0, 0, 0, 0.55);
+}
+
+.arca-btn-retro {
+  background: linear-gradient(180deg, #5d3e28 0%, #3b2517 100%);
+  border: 2px solid #966642;
+  box-shadow: 0 2px 0 #1a1009, inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 0.08s ease, filter 0.15s ease;
+}
+.arca-btn-retro:hover { filter: brightness(1.12); }
+.arca-btn-retro:active { transform: translateY(1px); }
+
+.arca-btn-retro.arca-active-tab {
+  background: linear-gradient(180deg, #f5be41 0%, #c97f14 100%);
+  border-color: #ffe89e;
+  color: #211206;
+}
+
+.arca-btn-gold {
+  background: linear-gradient(180deg, #f8c954 0%, #d48b1c 100%);
+  border: 2px solid #ffe699;
+  color: #241407;
+  box-shadow: 0 2px 0 #784909, inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.arca-btn-emerald {
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  border: 2px solid #86efac;
+  color: #ffffff;
+  box-shadow: 0 2px 0 #14532d, inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.arca-dpad-btn {
+  background: rgba(54, 36, 24, 0.92);
+  border: 2px solid #966846;
+  box-shadow: 0 3px 0 #1a1009;
+  color: #fcebd2;
+  touch-action: none;
+}
+.arca-dpad-btn:active {
+  background: #d48b1c;
+  color: #1f1208;
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #1a1009;
+}
+
+.arca-action-btn {
+  background: radial-gradient(circle at 35% 30%, #4ade80, #15803d 78%);
+  border: 3px solid #bbf7d0;
+  box-shadow: 0 4px 0 #14532d, 0 8px 18px rgba(0, 0, 0, 0.5);
+  touch-action: none;
+}
+.arca-action-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #14532d;
+}
+
+.arca-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.arca-scroll::-webkit-scrollbar-track { background: #1a110b; }
+.arca-scroll::-webkit-scrollbar-thumb { background: #734c30; border-radius: 999px; }</file>
+    <file path="src/juego/ia/animales.js">import { LISTA_ANIMALES } from '../../utilidades/animalitos';
+import { obtenerCorralAnimal } from '../mapaArca';
+
+const DURACION_SUENO_SEG = 300;
+
+// 2. IA AUTÓNOMA DE PAREJAS EN CORRALES
+//    walk | pause (idle) | approach | eat | approach_water | drink | play | sleep | pet
+// ============================================================
+function elegirDestinoCorral(inst) {
+  const r = inst.corral;
+  inst.targetX = r.x + 36 + Math.random() * (r.w - 72);
+  inst.targetY = r.y + 48 + Math.random() * (r.h - 108);
+  inst.state = 'walk';
+  inst.stateTimer = 3.5 + Math.random() * 2.5;
+  inst.frame = 0;
+}
+
+export function crearInstanciasAnimales() {
+  const lista = [];
+  LISTA_ANIMALES.forEach((esp, idx) =&gt; {
+    const r = obtenerCorralAnimal(esp);
+    const feederX = r.x + r.w / 2;
+    const feederY = r.y + r.h - 46;
+
+    ['M', 'F'].forEach((genero, gIdx) =&gt; {
+      const startX = r.x + (gIdx === 0 ? 58 : r.w - 58);
+      const startY = r.y + 84 + gIdx * 12;
+      const empiezaDormido = esp.id === 'koalas' &amp;&amp; gIdx === 0;
+      lista.push({
+        especieId: esp.id,
+        piso: esp.piso,
+        genero,
+        corral: r,
+        feederX: feederX + (gIdx === 0 ? -24 : 24),
+        feederY,
+        waterX: r.x + r.w - (gIdx === 0 ? 91 : 47),
+        waterY: r.y + 25,
+        x: startX,
+        y: startY,
+        targetX: startX,
+        targetY: startY,
+        facingLeft: gIdx === 1,
+        state: empiezaDormido ? 'sleep' : 'walk',
+        stateTimer: empiezaDormido ? DURACION_SUENO_SEG : 2.0 + ((idx * 0.7 + gIdx * 1.3) % 4.5),
+        eatCooldown: 8 + ((idx * 1.9 + gIdx * 2.1) % 10),
+        drinkCooldown: 12 + ((idx * 1.3 + gIdx * 3.7) % 12),
+        playCooldown: 10 + ((idx * 2.1 + gIdx * 2.9) % 14),
+        sleepCooldown: 30 + ((idx * 3.7 + gIdx * 5.3) % 45),
+        animTimer: empiezaDormido ? 0 : Math.random() * 0.4,
+        frame: empiezaDormido ? 0 : Math.floor(Math.random() * 4),
+        speedWalk: esp.id === 'tortugas' ? 18 : 30,
+        speedApproach: esp.id === 'tortugas' ? 28 : 52
+      });
+    });
+  });
+  return lista;
+}
+
+function elegirSiguienteActividad(inst, instancias) {
+  if (inst.eatCooldown &lt;= 0) {
+    inst.state = 'approach';
+    inst.stateTimer = 9;
+    inst.frame = 0;
+  } else if (inst.drinkCooldown &lt;= 0) {
+    inst.state = 'approach_water';
+    inst.stateTimer = 9;
+    inst.frame = 0;
+  } else if (inst.playCooldown &lt;= 0) {
+    inst.state = 'play';
+    inst.stateTimer = 2.6;
+    inst.animTimer = 0;
+    inst.frame = 0;
+    const pareja = instancias.find((o) =&gt;
+      o !== inst &amp;&amp; o.especieId === inst.especieId &amp;&amp; (o.state === 'walk' || o.state === 'pause')
+    );
+    if (pareja &amp;&amp; Math.hypot(pareja.x - inst.x, pareja.y - inst.y) &lt; 90) {
+      pareja.state = 'play';
+      pareja.stateTimer = 2.6;
+      pareja.animTimer = 0;
+      pareja.frame = 0;
+      pareja.playCooldown = 18 + Math.random() * 14;
+    }
+  } else if (inst.sleepCooldown &lt;= 0) {
+    inst.state = 'sleep';
+    inst.stateTimer = DURACION_SUENO_SEG;
+    inst.animTimer = 0;
+    inst.frame = 0;
+  } else {
+    inst.state = 'pause';
+    inst.stateTimer = 2.4 + Math.random() * 2.0;
+    inst.animTimer = 0;
+    inst.frame = 0;
+  }
+}
+
+export function actualizarIAAnimales(instancias, dt, desbloqueadosSet, pisoActual, alEmitirParticulas) {
+  instancias.forEach((inst) =&gt; {
+    if (!desbloqueadosSet.has(inst.especieId)) return;
+
+    inst.stateTimer -= dt;
+    inst.eatCooldown -= dt;
+    inst.drinkCooldown -= dt;
+    inst.playCooldown -= dt;
+    inst.sleepCooldown -= dt;
+
+    if (inst.state === 'pet') {
+      inst.animTimer += dt;
+      if (inst.animTimer &gt;= 0.18) {
+        inst.animTimer = 0;
+        inst.frame = (inst.frame + 1) % 8;
+      }
+      if (inst.stateTimer &lt;= 0) {
+        inst.sleepCooldown = 60 + Math.random() * 60;
+        if (inst.eatCooldown &lt;= 0) {
+          inst.state = 'approach';
+          inst.stateTimer = 8;
+        } else {
+          elegirDestinoCorral(inst);
+        }
+      }
+      return;
+    }
+
+    if (inst.state === 'sleep') {
+      inst.animTimer += dt;
+      const intervalo = inst.frame &lt; 4 ? 0.36 : 0.48;
+      if (inst.animTimer &gt;= intervalo) {
+        inst.animTimer = 0;
+        inst.frame = inst.frame &lt; 4 ? inst.frame + 1 : 4 + ((inst.frame - 4 + 1) % 4);
+      }
+      if (inst.stateTimer &lt;= 0) {
+        inst.sleepCooldown = 120 + Math.random() * 120;
+        elegirDestinoCorral(inst);
+      }
+      return;
+    }
+
+    if (inst.state === 'play') {
+      inst.animTimer += dt;
+      if (inst.animTimer &gt;= 0.16) {
+        inst.animTimer = 0;
+        inst.frame = (inst.frame + 1) % 8;
+      }
+      if (inst.stateTimer &lt;= 0) {
+        if (inst.piso === pisoActual) alEmitirParticulas(inst.x, inst.y - 16, 3);
+        inst.playCooldown = 16 + Math.random() * 16;
+        elegirDestinoCorral(inst);
+      }
+      return;
+    }
+
+    if (inst.state === 'drink') {
+      inst.animTimer += dt;
+      if (inst.animTimer &gt;= 0.24) {
+        inst.animTimer = 0;
+        inst.frame = (inst.frame + 1) % 8;
+      }
+      if (inst.stateTimer &lt;= 0) {
+        if (inst.piso === pisoActual) alEmitirParticulas(inst.x, inst.y - 16, 2);
+        inst.drinkCooldown = 16 + Math.random() * 14;
+        elegirDestinoCorral(inst);
+      }
+      return;
+    }
+
+    if (inst.state === 'approach_water') {
+      const dx = inst.waterX - inst.x;
+      const dy = inst.waterY - inst.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist &lt; 6) {
+        inst.x = inst.waterX;
+        inst.y = inst.waterY;
+        inst.state = 'drink';
+        inst.stateTimer = 3.6 + Math.random() * 1.2;
+        inst.facingLeft = inst.genero === 'F';
+        inst.animTimer = 0;
+        inst.frame = 0;
+      } else if (inst.stateTimer &lt;= 0) {
+        elegirDestinoCorral(inst);
+      } else {
+        inst.x += (dx / dist) * inst.speedApproach * dt;
+        inst.y += (dy / dist) * inst.speedApproach * dt;
+        inst.facingLeft = dx &lt; 0;
+        inst.animTimer += dt;
+        if (inst.animTimer &gt;= 0.14) {
+          inst.animTimer = 0;
+          inst.frame = (inst.frame + 1) % 8;
+        }
+      }
+      return;
+    }
+
+    if (inst.state === 'walk') {
+      const dx = inst.targetX - inst.x;
+      const dy = inst.targetY - inst.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist &lt; 4 || inst.stateTimer &lt;= 0) {
+        elegirSiguienteActividad(inst, instancias);
+      } else {
+        inst.x += (dx / dist) * inst.speedWalk * dt;
+        inst.y += (dy / dist) * inst.speedWalk * dt;
+        inst.facingLeft = dx &lt; 0;
+        inst.animTimer += dt;
+        if (inst.animTimer &gt;= 0.2) {
+          inst.animTimer = 0;
+          inst.frame = (inst.frame + 1) % 8;
+        }
+      }
+    } else if (inst.state === 'pause') {
+      inst.animTimer += dt;
+      if (inst.animTimer &gt;= 0.28) {
+        inst.animTimer = 0;
+        inst.frame = (inst.frame + 1) % 8;
+      }
+      if (inst.stateTimer &lt;= 0) {
+        if (inst.eatCooldown &lt;= 0 || inst.drinkCooldown &lt;= 0 || inst.playCooldown &lt;= 0 || inst.sleepCooldown &lt;= 0) {
+          elegirSiguienteActividad(inst, instancias);
+        } else {
+          elegirDestinoCorral(inst);
+        }
+      }
+    } else if (inst.state === 'approach') {
+      const dx = inst.feederX - inst.x;
+      const dy = inst.feederY - inst.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist &lt; 5) {
+        inst.state = 'eat';
+        inst.stateTimer = 3.6 + Math.random() * 1.6;
+        inst.facingLeft = inst.genero === 'F';
+        inst.animTimer = 0;
+        inst.frame = 0;
+      } else {
+        inst.x += (dx / dist) * inst.speedApproach * dt;
+        inst.y += (dy / dist) * inst.speedApproach * dt;
+        inst.facingLeft = dx &lt; 0;
+        inst.animTimer += dt;
+        if (inst.animTimer &gt;= 0.13) {
+          inst.animTimer = 0;
+          inst.frame = (inst.frame + 1) % 8;
+        }
+      }
+    } else if (inst.state === 'eat') {
+      inst.animTimer += dt;
+      if (inst.animTimer &gt;= 0.24) {
+        inst.animTimer = 0;
+        inst.frame = (inst.frame + 1) % 8;
+      }
+      if (inst.stateTimer &lt;= 0) {
+        if (inst.piso === pisoActual) alEmitirParticulas(inst.x, inst.y - 18, 3);
+        inst.eatCooldown = 12 + Math.random() * 10;
+        elegirDestinoCorral(inst);
+      }
+    }
+  });
+}
+
+export function acariciarPareja(instancias, especieId) {
+  instancias.forEach((inst) =&gt; {
+    if (inst.especieId === especieId) {
+      inst.state = 'pet';
+      inst.stateTimer = 2.6;
+      inst.animTimer = 0;
+      inst.frame = 0;
+    }
+  });
+}
+
+export function llamarParejaAComer(instancias, especieId) {
+  instancias.forEach((inst) =&gt; {
+    if (inst.especieId === especieId &amp;&amp; inst.state !== 'sleep') {
+      inst.state = 'approach';
+      inst.stateTimer = 10;
+      inst.eatCooldown = 0;
+    }
+  });
+}
+</file>
+    <file path="src/juego/ia/familiares.js">import { ESCALERAS_POR_PISO, FAMILIARES_BASE } from '../mapaArca';
+import { buscarRutaAStar } from './pathfinding';
+
+// 3. LOS 7 FAMILIARES (MULTI-PISO)
+// ============================================================
+const PUNTOS_INTERES_FAMILIA = {
+  1: [
+    { x: 200, y: 420, tarea: 'Revisando corrales oeste (P1)' },
+    { x: 640, y: 420, tarea: 'Cuidando animales grandes' },
+    { x: 928, y: 420, tarea: 'Revisando cisterna y heno' },
+    { x: 1320, y: 420, tarea: 'Alimentando en ala este (P1)' },
+    { x: 1680, y: 420, tarea: 'Verificando bebederos (P1)' }
+  ],
+  2: [
+    { x: 220, y: 420, tarea: 'Revisando corrales oeste (P2)' },
+    { x: 660, y: 420, tarea: 'Cuidando huerto y semillas' },
+    { x: 928, y: 420, tarea: 'Organizando provisiones' },
+    { x: 1320, y: 420, tarea: 'Acariciando animales (P2)' },
+    { x: 1680, y: 420, tarea: 'Revisando aves y bosque' }
+  ],
+  3: [
+    { x: 480, y: 294, tarea: 'Charlando en sala-comedor' },
+    { x: 620, y: 294, tarea: 'Preparando pan y fruta' },
+    { x: 560, y: 472, tarea: 'Revisando la bitácora' },
+    { x: 560, y: 126, tarea: 'Mirando el Gran Ventanal' },
+    { x: 1170, y: 420, tarea: 'Llevando alimento al ala este' },
+    { x: 1524, y: 420, tarea: 'Cuidando corrales del Piso 3' }
+  ]
+};
+
+export function crearFamiliares() {
+  return FAMILIARES_BASE.map((f, idx) =&gt; ({
+    ...f,
+    piso: f.pisoInicial,
+    ruta: [],
+    espera: 1.5 + idx * 0.9,
+    actividad: PUNTOS_INTERES_FAMILIA[f.pisoInicial][0].tarea,
+    escaleraPendiente: null,
+    speed: 62 + (idx % 3) * 6,
+    bobFase: idx * 1.1,
+    facingLeft: false,
+    moviendoArriba: false,
+    carrying: null,
+    accion: 'saludar',
+    accionPendiente: 'saludar',
+    frame: 0,
+    animTimer: 0
+  }));
+}
+
+function moverPorRutaMultiPiso(entidad, grids, dt, elegirDestinoFn) {
+  if (entidad.ruta.length &gt; 0) {
+    const next = entidad.ruta[0];
+    const dx = next.x - entidad.x;
+    const dy = next.y - entidad.y;
+    const dist = Math.hypot(dx, dy);
+
+    entidad.moviendoArriba = dy &lt; -1 &amp;&amp; Math.abs(dy) &gt;= Math.abs(dx) * 0.7;
+    if (Math.abs(dx) &gt; 0.5) entidad.facingLeft = dx &lt; 0;
+
+    entidad.animTimer = (entidad.animTimer || 0) + dt;
+    if (entidad.animTimer &gt;= 0.14) {
+      entidad.animTimer = 0;
+      entidad.frame = ((entidad.frame || 0) + 1) % 8;
+    }
+
+    if (dist &lt; 6) {
+      entidad.x = next.x;
+      entidad.y = next.y;
+      entidad.ruta.shift();
+      if (entidad.ruta.length === 0) {
+        entidad.moviendoArriba = false;
+        entidad.frame = 0;
+        if (entidad.escaleraPendiente) {
+          const esc = entidad.escaleraPendiente;
+          entidad.piso = esc.destino;
+          entidad.x = esc.spawnX;
+          entidad.y = esc.spawnY;
+          entidad.escaleraPendiente = null;
+          entidad.accion = 'saludar';
+          entidad.espera = 1.2;
+        } else {
+          entidad.carrying = null;
+          entidad.accion = entidad.accionPendiente || 'saludar';
+          entidad.espera = 3.2 + Math.random() * 4.0;
+        }
+      }
+    } else {
+      entidad.x += (dx / dist) * entidad.speed * dt;
+      entidad.y += (dy / dist) * entidad.speed * dt;
+    }
+  } else {
+    entidad.animTimer = (entidad.animTimer || 0) + dt;
+    if (entidad.animTimer &gt;= 0.24) {
+      entidad.animTimer = 0;
+      entidad.frame = ((entidad.frame || 0) + 1) % 8;
+    }
+    entidad.espera -= dt;
+    if (entidad.espera &lt;= 0) {
+      elegirDestinoFn(entidad, grids);
+      if (entidad.ruta.length === 0) entidad.espera = 2.2;
+    }
+  }
+}
+
+function elegirTareaFamiliar(fam, grids) {
+  if (Math.random() &lt; 0.35) {
+    const escaleras = ESCALERAS_POR_PISO[fam.piso];
+    const esc = escaleras[Math.floor(Math.random() * escaleras.length)];
+    fam.escaleraPendiente = esc;
+    fam.carrying = null;
+    fam.accionPendiente = 'saludar';
+    fam.actividad = esc.destino &gt; fam.piso ? `Subiendo al Piso ${esc.destino}` : `Bajando al Piso ${esc.destino}`;
+    fam.ruta = buscarRutaAStar(grids[fam.piso], fam.x, fam.y, esc.x + esc.w / 2 - 12, esc.y + esc.h + 4);
+    return;
+  }
+  const puntos = PUNTOS_INTERES_FAMILIA[fam.piso];
+  const p = puntos[Math.floor(Math.random() * puntos.length)];
+  fam.escaleraPendiente = null;
+  fam.actividad = p.tarea;
+
+  const txt = p.tarea.toLowerCase();
+  if (txt.includes('bebedero') || txt.includes('cisterna')) {
+    fam.carrying = 'water'; fam.accionPendiente = 'acariciar';
+  } else if (txt.includes('aliment') || txt.includes('alimento')) {
+    fam.carrying = 'hay'; fam.accionPendiente = 'acariciar';
+  } else if (txt.includes('pan') || txt.includes('comedor')) {
+    fam.carrying = null; fam.accionPendiente = Math.random() &lt; 0.5 ? 'comiendo' : 'hablar';
+  } else if (txt.includes('acariciando') || txt.includes('corrales')) {
+    fam.carrying = null; fam.accionPendiente = 'acariciar';
+  } else {
+    fam.carrying = null; fam.accionPendiente = 'hablar';
+  }
+
+  fam.ruta = buscarRutaAStar(grids[fam.piso], fam.x, fam.y, p.x, p.y);
+}
+
+export function actualizarIAFamiliares(familiares, grids, dt) {
+  familiares.forEach((fam) =&gt; moverPorRutaMultiPiso(fam, grids, dt, elegirTareaFamiliar));
+}
+</file>
+    <file path="src/juego/ia/pathfinding.js">import { WORLD_W, WORLD_H, esPosicionValida } from '../mapaArca';
+
+const CELL = 20;
+const GRID_W = Math.floor(WORLD_W / CELL);
+const GRID_H = Math.floor(WORLD_H / CELL);
+const FOOT_OX = 12;
+const FOOT_OY = 24;
+
+// 1. CUADRÍCULA TRANSITABLE Y PATHFINDING A*
+// ============================================================
+export function construirGridsTransitables(propsSprites) {
+  const grids = {};
+  [1, 2, 3].forEach((piso) =&gt; {
+    const g = Array.from({ length: GRID_H }, () =&gt; Array(GRID_W).fill(false));
+    for (let gy = 0; gy &lt; GRID_H; gy++) {
+      for (let gx = 0; gx &lt; GRID_W; gx++) {
+        const wx = gx * CELL + CELL / 2 - FOOT_OX;
+        const wy = gy * CELL + CELL / 2 - FOOT_OY;
+        g[gy][gx] = esPosicionValida(piso, wx, wy, 24, 30, propsSprites);
+      }
+    }
+    grids[piso] = g;
+  });
+  return grids;
+}
+
+function celdaTransitableMasCercana(grid, cx, cy, radioMax = 10) {
+  const gx = Math.max(0, Math.min(GRID_W - 1, cx));
+  const gy = Math.max(0, Math.min(GRID_H - 1, cy));
+  if (grid[gy][gx]) return [gx, gy];
+
+  for (let r = 1; r &lt;= radioMax; r++) {
+    let mejor = null;
+    let mejorD = Infinity;
+    for (let dy = -r; dy &lt;= r; dy++) {
+      for (let dx = -r; dx &lt;= r; dx++) {
+        if (Math.abs(dx) !== r &amp;&amp; Math.abs(dy) !== r) continue;
+        const nx = gx + dx;
+        const ny = gy + dy;
+        if (nx &gt;= 0 &amp;&amp; nx &lt; GRID_W &amp;&amp; ny &gt;= 0 &amp;&amp; ny &lt; GRID_H &amp;&amp; grid[ny][nx]) {
+          const d = dx * dx + dy * dy;
+          if (d &lt; mejorD) {
+            mejorD = d;
+            mejor = [nx, ny];
+          }
+        }
+      }
+    }
+    if (mejor) return mejor;
+  }
+  return [gx, gy];
+}
+
+export function buscarRutaAStar(grid, sx, sy, ex, ey) {
+  if (!grid) return [];
+  const [scx, scy] = celdaTransitableMasCercana(grid, Math.floor((sx + FOOT_OX) / CELL), Math.floor((sy + FOOT_OY) / CELL), 6);
+  const [ecx, ecy] = celdaTransitableMasCercana(grid, Math.floor((ex + FOOT_OX) / CELL), Math.floor((ey + FOOT_OY) / CELL), 12);
+  if (scx === ecx &amp;&amp; scy === ecy) return [];
+
+  const total = GRID_W * GRID_H;
+  const gScore = new Float32Array(total).fill(Infinity);
+  const fScore = new Float32Array(total).fill(Infinity);
+  const padre = new Int32Array(total).fill(-1);
+  const cerrado = new Uint8Array(total);
+  const abierto = [];
+
+  const idx = (x, y) =&gt; y * GRID_W + x;
+  const startIdx = idx(scx, scy);
+  const endIdx = idx(ecx, ecy);
+
+  gScore[startIdx] = 0;
+  fScore[startIdx] = Math.hypot(ecx - scx, ecy - scy);
+  abierto.push(startIdx);
+
+  let mejorIdx = startIdx;
+  let mejorDist = Math.hypot(ecx - scx, ecy - scy);
+
+  const dirs = [
+    [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+    [1, 1, 1.414], [-1, 1, 1.414], [1, -1, 1.414], [-1, -1, 1.414]
+  ];
+
+  while (abierto.length &gt; 0) {
+    let bestPos = 0;
+    for (let i = 1; i &lt; abierto.length; i++) {
+      if (fScore[abierto[i]] &lt; fScore[abierto[bestPos]]) bestPos = i;
+    }
+    const curr = abierto[bestPos];
+    abierto[bestPos] = abierto[abierto.length - 1];
+    abierto.pop();
+
+    if (cerrado[curr]) continue;
+    cerrado[curr] = 1;
+
+    const cx = curr % GRID_W;
+    const cy = Math.floor(curr / GRID_W);
+
+    if (curr === endIdx) { mejorIdx = curr; break; }
+    const distEnd = Math.hypot(ecx - cx, ecy - cy);
+    if (distEnd &lt; mejorDist) { mejorDist = distEnd; mejorIdx = curr; }
+
+    for (const [dx, dy, costo] of dirs) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx &lt; 0 || nx &gt;= GRID_W || ny &lt; 0 || ny &gt;= GRID_H || !grid[ny][nx]) continue;
+      if (dx !== 0 &amp;&amp; dy !== 0 &amp;&amp; (!grid[cy][nx] || !grid[ny][cx])) continue;
+
+      const nIdx = idx(nx, ny);
+      if (cerrado[nIdx]) continue;
+
+      const tentG = gScore[curr] + costo;
+      if (tentG &lt; gScore[nIdx]) {
+        padre[nIdx] = curr;
+        gScore[nIdx] = tentG;
+        fScore[nIdx] = tentG + Math.hypot(ecx - nx, ecy - ny);
+        abierto.push(nIdx);
+      }
+    }
+  }
+
+  const celdas = [];
+  let cur = mejorIdx;
+  while (cur !== -1 &amp;&amp; cur !== startIdx) {
+    celdas.push([cur % GRID_W, Math.floor(cur / GRID_W)]);
+    cur = padre[cur];
+  }
+  celdas.reverse();
+
+  const ruta = [];
+  for (let i = 0; i &lt; celdas.length; i++) {
+    const [gx, gy] = celdas[i];
+    if (i &gt; 0 &amp;&amp; i &lt; celdas.length - 1) {
+      const [px, py] = celdas[i - 1];
+      const [nx, ny] = celdas[i + 1];
+      if ((gx - px) === (nx - gx) &amp;&amp; (gy - py) === (ny - gy)) continue;
+    }
+    ruta.push({
+      x: gx * CELL + CELL / 2 - FOOT_OX,
+      y: gy * CELL + CELL / 2 - FOOT_OY
+    });
+  }
+  return ruta;
+}
+</file>
+    <file path="src/juego/iaEntidades.js">export { construirGridsTransitables, buscarRutaAStar } from './ia/pathfinding';
+export {
+  crearInstanciasAnimales, actualizarIAAnimales,
+  acariciarPareja, llamarParejaAComer
+} from './ia/animales';
+export { crearFamiliares, actualizarIAFamiliares } from './ia/familiares';
+</file>
+    <file path="src/juego/iaLupislupis.js">// src/juego/iaLupislupis.js
+import { ESCALERAS_POR_PISO, HABITACIONES_PISO_3 } from './mapaArca';
+import { buscarRutaAStar } from './iaEntidades';
+
+const DURACION_SUENO_LUPIS = 300; // 5 minutos durmiendo en habitación familiar
+
+const PUNTOS_LUPISLUPIS = {
+  1: [
+    { x: 180, y: 138, accion: 'jugar', tarea: 'Jugando con una mariposa (P1)' },
+    { x: 860, y: 446, accion: 'comer', tarea: 'Comiendo su zanahoria (P1)' },
+    { x: 996, y: 448, accion: 'beber', tarea: 'Bebiendo agua fresca (P1)' },
+    { x: 640, y: 710, accion: 'limpiarse', tarea: 'Acicalándose en el pasillo (P1)' },
+    { x: 1620, y: 420, accion: 'orejas', tarea: 'Moviendo sus orejitas (P1)' }
+  ],
+  2: [
+    { x: 240, y: 420, accion: 'jugar', tarea: 'Persiguiendo una mariposa (P2)' },
+    { x: 716, y: 132, accion: 'comer', tarea: 'Mordisqueando zanahoria (P2)' },
+    { x: 996, y: 448, accion: 'beber', tarea: 'Tomando agua fresca (P2)' },
+    { x: 1120, y: 710, accion: 'limpiarse', tarea: 'Limpiándose las orejas (P2)' },
+    { x: 1620, y: 138, accion: 'orejas', tarea: 'Curioseando en el Piso 2' }
+  ],
+  3: [
+    { x: 560, y: 294, accion: 'comer', tarea: 'Comiendo zanahoria en el comedor' },
+    { x: 1176, y: 438, accion: 'beber', tarea: 'Bebiendo agua en el Piso 3' },
+    { x: 560, y: 126, accion: 'orejas', tarea: 'Escuchando la lluvia en el ventanal' },
+    { x: 1524, y: 420, accion: 'jugar', tarea: 'Jugando con una mariposa (P3)' },
+    { x: 1140, y: 690, accion: 'limpiarse', tarea: 'Acicalándose en la cubierta superior' }
+  ]
+};
+
+function puntoSuenoHabitacion(hab) {
+  // Zona libre sobre la alfombra interior de cada habitación familiar
+  return {
+    x: Math.round(hab.x + hab.w / 2 - 12),
+    y: hab.doorTop ? hab.y + 52 : hab.y + hab.h - 72
+  };
+}
+
+function planificarViajeADormir(lupis, grids) {
+  if (!lupis.habitacionSueno) {
+    lupis.habitacionSueno = HABITACIONES_PISO_3[Math.floor(Math.random() * HABITACIONES_PISO_3.length)];
+  }
+  const hab = lupis.habitacionSueno;
+  const nombreCorto = hab.nombre.replace('Habitación de ', '');
+
+  if (lupis.piso &lt; 3) {
+    const escaleras = ESCALERAS_POR_PISO[lupis.piso];
+    const escSubir = escaleras.find((e) =&gt; e.destino &gt; lupis.piso) || escaleras[0];
+    lupis.escaleraPendiente = escSubir;
+    lupis.accionPendiente = null;
+    lupis.actividad = `Subiendo al Piso ${escSubir.destino} para dormir`;
+    lupis.ruta = buscarRutaAStar(grids[lupis.piso], lupis.x, lupis.y, escSubir.x + escSubir.w / 2 - 12, escSubir.y + escSubir.h + 4);
+    return;
+  }
+
+  const dest = puntoSuenoHabitacion(hab);
+  lupis.escaleraPendiente = null;
+  lupis.accionPendiente = { accion: 'durmiendo', tarea: `Durmiendo en cuarto de ${nombreCorto}` };
+  lupis.actividad = `Yendo a dormir al cuarto de ${nombreCorto}`;
+  lupis.ruta = buscarRutaAStar(grids[3], lupis.x, lupis.y, dest.x, dest.y);
+}
+
+function elegirSiguienteDestino(lupis, grids) {
+  if (lupis.quiereDormir || lupis.sleepCooldown &lt;= 0) {
+    lupis.quiereDormir = true;
+    planificarViajeADormir(lupis, grids);
+    return;
+  }
+
+  // 32% de probabilidad de cambiar de piso a explorar
+  if (Math.random() &lt; 0.32) {
+    const escaleras = ESCALERAS_POR_PISO[lupis.piso];
+    const esc = escaleras[Math.floor(Math.random() * escaleras.length)];
+    lupis.escaleraPendiente = esc;
+    lupis.accionPendiente = null;
+    lupis.actividad = esc.destino &gt; lupis.piso ? `Subiendo al Piso ${esc.destino}` : `Bajando al Piso ${esc.destino}`;
+    lupis.ruta = buscarRutaAStar(grids[lupis.piso], lupis.x, lupis.y, esc.x + esc.w / 2 - 12, esc.y + esc.h + 4);
+    return;
+  }
+
+  const puntos = PUNTOS_LUPISLUPIS[lupis.piso];
+  const p = puntos[Math.floor(Math.random() * puntos.length)];
+  lupis.escaleraPendiente = null;
+  lupis.accionPendiente = { accion: p.accion, tarea: p.tarea };
+  lupis.actividad = `Saltando por el Piso ${lupis.piso}`;
+  lupis.ruta = buscarRutaAStar(grids[lupis.piso], lupis.x, lupis.y, p.x, p.y);
+}
+
+function entrarEnAccion(lupis, accion, tarea) {
+  lupis.estado = accion;
+  lupis.frame = 0;
+  lupis.animTimer = 0;
+  lupis.actividad = tarea || lupis.actividad;
+
+  if (accion === 'durmiendo') {
+    lupis.espera = DURACION_SUENO_LUPIS;
+    lupis.quiereDormir = false;
+  } else if (accion === 'comer') {
+    lupis.espera = 3.8;
+  } else if (accion === 'beber') {
+    lupis.espera = 3.6;
+  } else if (accion === 'jugar') {
+    lupis.espera = 3.2;
+  } else if (accion === 'limpiarse') {
+    lupis.espera = 3.0;
+  } else {
+    lupis.espera = 2.6;
+  }
+}
+
+export function crearLupislupis() {
+  return {
+    id: 'lupislupis',
+    nombre: 'Lupislupis',
+    icono: '🐰',
+    piso: 1,
+    x: 860,
+    y: 446,
+    facingLeft: false,
+    moviendoArriba: false,
+    estado: 'orejas',
+    frame: 0,
+    animTimer: 0,
+    ruta: [],
+    espera: 2.0,
+    sleepCooldown: 45, // A los ~45s sube a una habitación familiar a dormir
+    quiereDormir: false,
+    habitacionSueno: null,
+    accionPendiente: null,
+    escaleraPendiente: null,
+    speed: 82,
+    actividad: 'Moviendo sus orejitas (P1)',
+    dialogo: '¡Lupislupis mueve su naricita feliz y acomoda su bufanda roja! Le encanta pasear por los 3 pisos, jugar con mariposas y dormir la siesta en las habitaciones de la familia.'
+  };
+}
+
+export function actualizarIALupislupis(lupis, grids, dt) {
+  if (lupis.estado !== 'durmiendo' &amp;&amp; lupis.estado !== 'acariciando') {
+    lupis.sleepCooldown -= dt;
+  }
+
+  // 1. Si está siendo acariciada por Noé
+  if (lupis.estado === 'acariciando') {
+    lupis.espera -= dt;
+    lupis.animTimer += dt;
+    if (lupis.animTimer &gt;= 0.24) {
+      lupis.animTimer = 0;
+      lupis.frame = (lupis.frame + 1) % 8;
+    }
+    if (lupis.espera &lt;= 0) {
+      lupis.estado = 'orejas';
+      lupis.frame = 0;
+      lupis.espera = 1.0;
+    }
+    return;
+  }
+
+  // 2. Si está caminando por una ruta A*
+  if (lupis.ruta.length &gt; 0) {
+    const next = lupis.ruta[0];
+    const dx = next.x - lupis.x;
+    const dy = next.y - lupis.y;
+    const dist = Math.hypot(dx, dy);
+
+    lupis.moviendoArriba = dy &lt; -1 &amp;&amp; Math.abs(dy) &gt;= Math.abs(dx) * 0.7;
+    if (Math.abs(dx) &gt; 0.5) lupis.facingLeft = dx &lt; 0;
+
+    lupis.animTimer += dt;
+    if (lupis.animTimer &gt;= 0.11) {
+      lupis.animTimer = 0;
+      lupis.frame = (lupis.frame + 1) % 8;
+    }
+
+    if (dist &lt; 6) {
+      lupis.x = next.x;
+      lupis.y = next.y;
+      lupis.ruta.shift();
+
+      if (lupis.ruta.length === 0) {
+        lupis.moviendoArriba = false;
+        if (lupis.escaleraPendiente) {
+          const esc = lupis.escaleraPendiente;
+          lupis.piso = esc.destino;
+          lupis.x = esc.spawnX;
+          lupis.y = esc.spawnY;
+          lupis.escaleraPendiente = null;
+          if (lupis.quiereDormir) {
+            planificarViajeADormir(lupis, grids);
+          } else {
+            entrarEnAccion(lupis, 'orejas', `Explorando el Piso ${lupis.piso}`);
+            lupis.espera = 1.2;
+          }
+        } else if (lupis.accionPendiente) {
+          const pend = lupis.accionPendiente;
+          lupis.accionPendiente = null;
+          entrarEnAccion(lupis, pend.accion, pend.tarea);
+        } else {
+          const pausa = Math.random() &lt; 0.5 ? 'orejas' : 'limpiarse';
+          entrarEnAccion(lupis, pausa, pausa === 'orejas' ? `Moviendo sus orejitas (P${lupis.piso})` : `Acicalándose (P${lupis.piso})`);
+        }
+      }
+    } else {
+      lupis.x += (dx / dist) * lupis.speed * dt;
+      lupis.y += (dy / dist) * lupis.speed * dt;
+    }
+    return;
+  }
+
+  // 3. Animando una acción quieta (durmiendo, comer, beber, jugar, limpiarse, orejas)
+  lupis.animTimer += dt;
+  const intervalo = lupis.estado === 'durmiendo'
+    ? (lupis.frame &lt; 4 ? 0.38 : 0.48)
+    : (lupis.estado === 'jugar' ? 0.16 : 0.23);
+
+  if (lupis.animTimer &gt;= intervalo) {
+    lupis.animTimer = 0;
+    if (lupis.estado === 'durmiendo') {
+      // Cuadros 0..3: bostezar y acostarse una sola vez; cuadros 4..7: ciclo respirando con zZ
+      lupis.frame = lupis.frame &lt; 4 ? lupis.frame + 1 : 4 + ((lupis.frame - 4 + 1) % 4);
+    } else {
+      lupis.frame = (lupis.frame + 1) % 8;
+    }
+  }
+
+  lupis.espera -= dt;
+  if (lupis.espera &lt;= 0) {
+    if (lupis.estado === 'durmiendo') {
+      lupis.sleepCooldown = 140 + Math.random() * 100;
+      lupis.habitacionSueno = null;
+      lupis.estado = 'orejas';
+    }
+    elegirSiguienteDestino(lupis, grids);
+    if (lupis.ruta.length === 0 &amp;&amp; lupis.estado !== 'durmiendo') {
+      lupis.espera = 2.0;
+    }
+  }
+}
+
+export function acariciarLupislupis(lupis, noeCentroX = null) {
+  // En acariciando.png la mano entra desde la izquierda:
+  // si Noé está a la derecha, volteamos el sprite para que la mano entre desde su lado.
+  if (noeCentroX !== null) {
+    lupis.facingLeft = noeCentroX &gt; (lupis.x + 12);
+  }
+  lupis.estado = 'acariciando';
+  lupis.frame = 0;
+  lupis.animTimer = 0;
+  lupis.espera = 2.8;
+  lupis.ruta = [];
+  lupis.escaleraPendiente = null;
+  lupis.accionPendiente = null;
+  lupis.quiereDormir = false;
+  lupis.habitacionSueno = null;
+  lupis.sleepCooldown = 90 + Math.random() * 60;
+  lupis.actividad = `Recibiendo caricias (P${lupis.piso})`;
+}</file>
+    <file path="src/juego/mapaArca.js">// src/juego/mapaArca.js
+import { LISTA_ANIMALES } from '../utilidades/animalitos';
+
+export const WORLD_W = 1920;
+export const WORLD_H = 840;
+export const SPRITE_SIZE = 32;
+
+export const ZOOM_LEVELS = [
+  { label: 'Lejos', viewW: 1152, viewH: 720 },
+  { label: 'Media', viewW: 768, viewH: 480 },
+  { label: 'Cerca', viewW: 512, viewH: 320 }
+];
+
+export const PISOS_INFO = {
+  1: 'Piso 1 • Cubierta Inferior (12 Corrales — Animales Grandes)',
+  2: 'Piso 2 • Cubierta Media (12 Corrales — Bosque y Pradera)',
+  3: 'Piso 3 • Cubierta Superior (Familia a la Izquierda • 4 Corrales a la Derecha)'
+};
+
+// 12 corrales amplios para P1 y P2 (pasillos de 48-120px garantizados)
+export const CORRALES_12 = [
+  { x: 64,   y: 184, w: 240, h: 202 },
+  { x: 352,  y: 184, w: 240, h: 202 },
+  { x: 640,  y: 184, w: 240, h: 202 },
+  { x: 1000, y: 184, w: 240, h: 202 },
+  { x: 1288, y: 184, w: 240, h: 202 },
+  { x: 1576, y: 184, w: 240, h: 202 },
+  { x: 64,   y: 474, w: 240, h: 202 },
+  { x: 352,  y: 474, w: 240, h: 202 },
+  { x: 640,  y: 474, w: 240, h: 202 },
+  { x: 1000, y: 474, w: 240, h: 202 },
+  { x: 1288, y: 474, w: 240, h: 202 },
+  { x: 1576, y: 474, w: 240, h: 202 }
+];
+
+// 4 corrales en el ala derecha del Piso 3
+export const CORRALES_P3_4 = [
+  { x: 1264, y: 184, w: 240, h: 202 },
+  { x: 1568, y: 184, w: 240, h: 202 },
+  { x: 1264, y: 474, w: 240, h: 202 },
+  { x: 1568, y: 474, w: 240, h: 202 }
+];
+
+export function obtenerCorralAnimal(animal) {
+  if (animal.piso === 3) return CORRALES_P3_4[animal.corralIdx] || CORRALES_P3_4[0];
+  return CORRALES_12[animal.corralIdx] || CORRALES_12[0];
+}
+
+// Ala izquierda del Piso 3: 4 habitaciones + comedor + bitácora
+export const HABITACIONES_PISO_3 = [
+  {
+    id: 'noe', nombre: 'Habitación de Noé y su Esposa',
+    x: 64, y: 184, w: 268, h: 202, doorX: 168, doorW: 60, doorTop: false,
+    manta: '#881337', mantaH: '#be123c', bordeManta: '#f59e0b', alfombra: '#7f1d1d',
+    cama: { x: 90, y: 224, w: 96, h: 68 },
+    mesaNoche: { x: 194, y: 228, w: 30, h: 28 },
+    baul: { x: 256, y: 228, w: 48, h: 32 },
+    esCamaNoe: true
+  },
+  {
+    id: 'sem', nombre: 'Habitación de Sem y su Esposa',
+    x: 820, y: 184, w: 268, h: 202, doorX: 924, doorW: 60, doorTop: false,
+    manta: '#1e3a8a', mantaH: '#2563eb', bordeManta: '#93c5fd', alfombra: '#1e3a5f',
+    cama: { x: 966, y: 224, w: 96, h: 68 },
+    mesaNoche: { x: 926, y: 228, w: 30, h: 28 },
+    baul: { x: 848, y: 228, w: 48, h: 32 },
+    esCamaNoe: false
+  },
+  {
+    id: 'cam', nombre: 'Habitación de Cam y su Esposa',
+    x: 64, y: 474, w: 268, h: 202, doorX: 168, doorW: 60, doorTop: true,
+    manta: '#065f46', mantaH: '#10b981', bordeManta: '#a7f3d0', alfombra: '#064e3b',
+    cama: { x: 90, y: 584, w: 96, h: 68 },
+    mesaNoche: { x: 194, y: 614, w: 30, h: 28 },
+    baul: { x: 256, y: 610, w: 48, h: 32 },
+    esCamaNoe: false
+  },
+  {
+    id: 'jafet', nombre: 'Habitación de Jafet y su Esposa',
+    x: 820, y: 474, w: 268, h: 202, doorX: 924, doorW: 60, doorTop: true,
+    manta: '#9a3412', mantaH: '#ea580c', bordeManta: '#fdba74', alfombra: '#7c2d12',
+    cama: { x: 966, y: 584, w: 96, h: 68 },
+    mesaNoche: { x: 926, y: 614, w: 30, h: 28 },
+    baul: { x: 848, y: 610, w: 48, h: 32 },
+    esCamaNoe: false
+  }
+];
+
+export const MESA_COMEDOR = { x: 466, y: 344, w: 220, h: 82 };
+export const MESA_BITACORA = { x: 518, y: 564, w: 116, h: 64 };
+export const VENTANAL_PISO_3 = { x: 410, y: 14, w: 332, h: 70 };
+
+export const FAMILIARES_BASE = [
+  {
+    id: 'esposa_noe', nombre: 'Esposa de Noé', icono: '👩', pisoInicial: 3, x: 490, y: 294,
+    tunica: '#9d174d', manto: '#fbcfe8', cabello: '#cbd5e1',
+    dialogo: '¡Qué paz se respira hoy en el Arca! Preparé pan recién horneado y agua fresca en la mesa para cuando gustes comer.'
+  },
+  {
+    id: 'sem', nombre: 'Sem', icono: '🧔', pisoInicial: 1, x: 928, y: 416,
+    tunica: '#1d4ed8', manto: '#93c5fd', cabello: '#451a03',
+    dialogo: 'Acabo de revisar los bebederos del Piso 1 y el heno está bien seco. ¡Los animales grandes están muy contentos!'
+  },
+  {
+    id: 'esposa_sem', nombre: 'Esposa de Sem', icono: '👩', pisoInicial: 3, x: 640, y: 294,
+    tunica: '#1e40af', manto: '#dbeafe', cabello: '#3f2e26',
+    dialogo: 'Estoy ordenando las hierbas secas y ayudando a revisar que no falte alimento en ningún piso.'
+  },
+  {
+    id: 'cam', nombre: 'Cam', icono: '🧔', pisoInicial: 2, x: 928, y: 416,
+    tunica: '#047857', manto: '#6ee7b7', cabello: '#27272a',
+    dialogo: 'En el Piso 2 los zorros y koalas disfrutan sus corrales. Da gusto verlos tan sanos.'
+  },
+  {
+    id: 'esposa_cam', nombre: 'Esposa de Cam', icono: '👩', pisoInicial: 2, x: 540, y: 416,
+    tunica: '#065f46', manto: '#a7f3d0', cabello: '#1f2937',
+    dialogo: 'Cuidamos las verduras y semillas de la cubierta media; a las ardillas y tortugas les encantan.'
+  },
+  {
+    id: 'jafet', nombre: 'Jafet', icono: '🧔', pisoInicial: 3, x: 1170, y: 416,
+    tunica: '#c2410c', manto: '#fdba74', cabello: '#78350f',
+    dialogo: 'También acondicionamos 4 corrales en el ala derecha de este piso, cerca de la luz del ventanal.'
+  },
+  {
+    id: 'esposa_jafet', nombre: 'Esposa de Jafet', icono: '👩', pisoInicial: 1, x: 1260, y: 416,
+    tunica: '#9a3412', manto: '#fed7aa', cabello: '#451a03',
+    dialogo: 'Traigo agua fresca para los corrales. ¡Ver a todas las parejas en paz alegra el corazón!'
+  }
+];
+
+// Spawns en y=128 (hitbox 146..158): 40px bajo escalera y 26px arriba del corral (y=184) -&gt; imposible trabarse
+export const ESCALERAS_POR_PISO = {
+  1: [
+    { x: 904, y: 74, w: 72, h: 46, destino: 2, label: '▲ SUBIR PISO 2', spawnX: 460, spawnY: 128 }
+  ],
+  2: [
+    { x: 436, y: 74, w: 72, h: 46, destino: 1, label: '▼ BAJAR PISO 1', spawnX: 928, spawnY: 128 },
+    { x: 1388, y: 74, w: 72, h: 46, destino: 3, label: '▲ SUBIR PISO 3', spawnX: 300, spawnY: 128 }
+  ],
+  3: [
+    { x: 276, y: 74, w: 72, h: 46, destino: 2, label: '▼ BAJAR PISO 2', spawnX: 1412, spawnY: 128 }
+  ]
+};
+
+export const PROPS_POR_PISO = {
+  1: [
+    { tipo: 'hay_station', x: 856, y: 410, accion: 'hay', msg: 'Estación de Heno: Toma un fardo para llevar a cualquier corral.' },
+    { tipo: 'water_station', x: 988, y: 410, accion: 'water', msg: 'Cisterna y Estación de Agua: Toma un balde de agua fresca.' },
+    { tipo: 'barrel', x: 72, y: 92, msg: 'Barriles de roble sellados con brea, llenos de agua dulce.' },
+    { tipo: 'jar_large', x: 104, y: 94, msg: 'Ánfora de terracota con aceite de oliva para las lámparas.' },
+    { tipo: 'hay_bale', x: 244, y: 94, msg: 'Pacas de heno dorado listas para los animales grandes.' },
+    { tipo: 'crates', x: 600, y: 92, msg: 'Cajas de herramientas de carpintería y cuerdas.' },
+    { tipo: 'sack', x: 1120, y: 94, msg: 'Sacos de trigo y cebada bien protegidos.' },
+    { tipo: 'jar_large', x: 1460, y: 94, msg: 'Gran jarrón de barro pintado a mano.' },
+    { tipo: 'barrel', x: 1780, y: 92, msg: 'Barril reforzado con aros de hierro.' },
+    { tipo: 'trough', x: 312, y: 416, msg: 'Bebedero comunal de la cubierta inferior.' },
+    { tipo: 'jar_large', x: 1252, y: 414, msg: 'Ánfora de barro junto al pasillo este.' },
+    { tipo: 'hay_bale', x: 1796, y: 416, msg: 'Paca de paja lista para los corrales.' },
+    { tipo: 'crates', x: 96, y: 724, msg: 'Cajas apiladas con provisiones de fruta seca.' },
+    { tipo: 'hay_bale', x: 640, y: 726, msg: 'Fardo de paja dorada.' },
+    { tipo: 'jar_large', x: 1240, y: 724, msg: 'Ánfora grande de agua.' },
+    { tipo: 'barrel', x: 1760, y: 724, msg: 'Barril de provisiones bien sujeto.' }
+  ],
+  2: [
+    { tipo: 'hay_station', x: 856, y: 410, accion: 'hay', msg: 'Estación de Heno: Toma alimento fresco para el Piso 2.' },
+    { tipo: 'water_station', x: 988, y: 410, accion: 'water', msg: 'Estación de Agua: Lleva un balde de agua fresca a cualquier corral.' },
+    { tipo: 'jar_large', x: 84, y: 94, msg: 'Ánfora de terracota con agua purificada.' },
+    { tipo: 'hay_bale', x: 116, y: 94, msg: 'Paca de heno suave para el bosque interior.' },
+    { tipo: 'crates', x: 680, y: 92, msg: 'Cajas con hojas de eucalipto, bayas y semillas.' },
+    { tipo: 'food_bundle', x: 714, y: 98, msg: 'Puesto de verduras frescas: lechuga, zanahorias y frutas.' },
+    { tipo: 'sack', x: 1080, y: 94, msg: 'Saco de granos y semillas.' },
+    { tipo: 'barrel', x: 1780, y: 92, msg: 'Barril de agua fresca.' },
+    { tipo: 'trough', x: 312, y: 416, msg: 'Bebedero de madera de la cubierta media.' },
+    { tipo: 'bucket', x: 1252, y: 416, msg: 'Cubeta de madera.' },
+    { tipo: 'jar_small', x: 1806, y: 416, msg: 'Pequeña vasija de barro.' },
+    { tipo: 'crates', x: 104, y: 724, msg: 'Provisiones de la cubierta media.' },
+    { tipo: 'jar_large', x: 920, y: 724, msg: 'Ánfora decorativa de terracota.' },
+    { tipo: 'barrel', x: 1520, y: 724, msg: 'Barril de roble.' }
+  ],
+  3: [
+    { tipo: 'hay_station', x: 1126, y: 398, accion: 'hay', msg: 'Estación de Heno: Toma un fardo para los animales del Piso 3.' },
+    { tipo: 'water_station', x: 1174, y: 400, accion: 'water', msg: 'Estación de Agua: Lleva agua fresca al ala derecha.' },
+    { tipo: 'jar_large', x: 382, y: 264, msg: 'Ánfora de agua fresca junto a la sala familiar.' },
+    { tipo: 'jar_small', x: 760, y: 268, msg: 'Vasija de barro con flores secas.' },
+    { tipo: 'barrel', x: 756, y: 584, msg: 'Barril de reserva de la cubierta superior.' },
+    { tipo: 'crates', x: 376, y: 584, msg: 'Cajas de mantas limpias y pergaminos.' },
+    { tipo: 'sack', x: 1526, y: 94, msg: 'Saco de semillas selectas para las aves.' },
+    { tipo: 'barrel', x: 1780, y: 724, msg: 'Barril de agua limpia.' }
+  ]
+};
+
+export function rectsColisionan(a, b) {
+  return a.x &lt; b.x + b.w &amp;&amp; a.x + a.w &gt; b.x &amp;&amp; a.y &lt; b.y + b.h &amp;&amp; a.y + a.h &gt; b.y;
+}
+
+export function dimensionesProp(tipo, propsSprites) {
+  if (tipo === 'trough') return { w: 34, h: 20, colH: 10 };
+  if (tipo === 'water_station') return { w: 42, h: 28, colH: 14 };
+  return propsSprites?.[tipo] || { w: 24, h: 24, colH: 10 };
+}
+
+export function esPosicionValida(piso, nx, ny, w = 24, h = 30, propsSprites = null) {
+  const hitbox = { x: nx + 4, y: ny + 18, w: w - 8, h: h - 18 };
+  if (hitbox.x &lt; 38 || hitbox.x + hitbox.w &gt; WORLD_W - 38) return false;
+  if (hitbox.y &lt; 78 || hitbox.y + hitbox.h &gt; WORLD_H - 28) return false;
+
+  // Corrales del piso (ahora Piso 3 también tiene 4 corrales en el ala derecha)
+  for (const a of LISTA_ANIMALES) {
+    if (a.piso === piso &amp;&amp; rectsColisionan(hitbox, obtenerCorralAnimal(a))) return false;
+  }
+
+  if (piso === 3) {
+    for (const hab of HABITACIONES_PISO_3) {
+      const wallH = 14;
+      if (rectsColisionan(hitbox, { x: hab.x, y: hab.y, w: 12, h: hab.h })) return false;
+      if (rectsColisionan(hitbox, { x: hab.x + hab.w - 12, y: hab.y, w: 12, h: hab.h })) return false;
+      if (hab.doorTop) {
+        if (rectsColisionan(hitbox, { x: hab.x, y: hab.y, w: hab.doorX - hab.x, h: wallH })) return false;
+        if (rectsColisionan(hitbox, { x: hab.doorX + hab.doorW, y: hab.y, w: (hab.x + hab.w) - (hab.doorX + hab.doorW), h: wallH })) return false;
+      } else {
+        if (rectsColisionan(hitbox, { x: hab.x, y: hab.y, w: hab.w, h: wallH })) return false;
+      }
+      if (!hab.doorTop) {
+        if (rectsColisionan(hitbox, { x: hab.x, y: hab.y + hab.h - wallH, w: hab.doorX - hab.x, h: wallH })) return false;
+        if (rectsColisionan(hitbox, { x: hab.doorX + hab.doorW, y: hab.y + hab.h - wallH, w: (hab.x + hab.w) - (hab.doorX + hab.doorW), h: wallH })) return false;
+      } else {
+        if (rectsColisionan(hitbox, { x: hab.x, y: hab.y + hab.h - wallH, w: hab.w, h: wallH })) return false;
+      }
+      if (rectsColisionan(hitbox, hab.cama)) return false;
+      if (rectsColisionan(hitbox, hab.mesaNoche)) return false;
+      if (rectsColisionan(hitbox, hab.baul)) return false;
+    }
+    if (rectsColisionan(hitbox, MESA_COMEDOR)) return false;
+    if (rectsColisionan(hitbox, MESA_BITACORA)) return false;
+  }
+
+  for (const p of (PROPS_POR_PISO[piso] || [])) {
+    const sp = dimensionesProp(p.tipo, propsSprites);
+    if (rectsColisionan(hitbox, { x: p.x + 2, y: p.y + sp.h - sp.colH, w: sp.w - 4, h: sp.colH })) return false;
+  }
+  return true;
+}
+
+export function buscarObjetivoInteraccion(piso, noah, desbloqueadosSet, familiares, propsSprites, lupislupis = null) {
+  const cx = noah.x + noah.w / 2;
+  const cy = noah.y + noah.h / 2;
+
+  for (const esc of ESCALERAS_POR_PISO[piso]) {
+    if (Math.abs(cx - (esc.x + esc.w / 2)) &lt; 46 &amp;&amp; Math.abs(cy - (esc.y + esc.h / 2)) &lt; 40) {
+      return { tipo: 'escalera', data: esc, label: esc.label };
+    }
+  }
+
+  if (lupislupis &amp;&amp; lupislupis.piso === piso &amp;&amp; Math.hypot(cx - (lupislupis.x + 12), cy - (lupislupis.y + 16)) &lt; 46) {
+    return { tipo: 'lupislupis', data: lupislupis, label: '🐰 Acariciar a Lupislupis' };
+  }
+
+  for (const fam of familiares) {
+    if (fam.piso === piso &amp;&amp; Math.hypot(cx - (fam.x + 12), cy - (fam.y + 16)) &lt; 44) {
+      return { tipo: 'npc', data: fam, label: `💬 Platicar con ${fam.nombre}` };
+    }
+  }
+
+  if (piso === 3) {
+    if (cx &gt;= VENTANAL_PISO_3.x &amp;&amp; cx &lt;= VENTANAL_PISO_3.x + VENTANAL_PISO_3.w &amp;&amp; cy &lt; 134) {
+      return { tipo: 'ventanal', label: '🕊️ Soltar la Paloma' };
+    }
+    const mc = MESA_COMEDOR;
+    if (cx &gt;= mc.x - 24 &amp;&amp; cx &lt;= mc.x + mc.w + 24 &amp;&amp; cy &gt;= mc.y - 26 &amp;&amp; cy &lt;= mc.y + mc.h + 26) {
+      return { tipo: 'comedor', label: '🍞 Comer pan y beber agua' };
+    }
+    const m = MESA_BITACORA;
+    if (cx &gt;= m.x - 24 &amp;&amp; cx &lt;= m.x + m.w + 24 &amp;&amp; cy &gt;= m.y - 24 &amp;&amp; cy &lt;= m.y + m.h + 24) {
+      return { tipo: 'bitacora', label: '📖 Abrir Bitácora y Colección' };
+    }
+    const camaNoe = HABITACIONES_PISO_3[0].cama;
+    if (cx &gt;= camaNoe.x - 26 &amp;&amp; cx &lt;= camaNoe.x + camaNoe.w + 26 &amp;&amp; cy &gt;= camaNoe.y - 26 &amp;&amp; cy &lt;= camaNoe.y + camaNoe.h + 26) {
+      return { tipo: 'cama_noe', data: camaNoe, label: '🛏️ Subir a la cama y descansar' };
+    }
+  }
+
+  // Corrales (en los 3 pisos) priorizados por dirección de mirada de Noé
+  const dirVec = [
+    { x: 0, y: 1 },
+    { x: 0, y: -1 },
+    { x: -1, y: 0 },
+    { x: 1, y: 0 }
+  ][noah.dir] || { x: 0, y: 1 };
+
+  const margen = 32;
+  let mejorCorral = null;
+  let mejorScore = -Infinity;
+
+  for (const a of LISTA_ANIMALES) {
+    if (a.piso !== piso) continue;
+    const r = obtenerCorralAnimal(a);
+    if (cx &lt; r.x - margen || cx &gt; r.x + r.w + margen || cy &lt; r.y - margen || cy &gt; r.y + r.h + margen) continue;
+
+    const nearX = Math.max(r.x, Math.min(cx, r.x + r.w));
+    const nearY = Math.max(r.y, Math.min(cy, r.y + r.h));
+    const vx = nearX - cx;
+    const vy = nearY - cy;
+    const dist = Math.hypot(vx, vy) || 1;
+    const alineacion = (vx / dist) * dirVec.x + (vy / dist) * dirVec.y;
+    const score = alineacion * 100 - dist;
+
+    if (score &gt; mejorScore) {
+      mejorScore = score;
+      mejorCorral = a;
+    }
+  }
+
+  if (mejorCorral) {
+    const activo = desbloqueadosSet.has(mejorCorral.id);
+    let label = activo ? `💛 Acariciar y dar comida a ${mejorCorral.nombre}` : '🔒 Corral Bloqueado';
+    if (activo &amp;&amp; noah.carrying === 'hay') label = `🌾 Dar heno a ${mejorCorral.nombre}`;
+    if (activo &amp;&amp; noah.carrying === 'water') label = `💧 Dar agua a ${mejorCorral.nombre}`;
+    return { tipo: 'corral', data: mejorCorral, label };
+  }
+
+  for (const p of (PROPS_POR_PISO[piso] || [])) {
+    const sp = dimensionesProp(p.tipo, propsSprites);
+    if (Math.hypot(cx - (p.x + sp.w / 2), cy - (p.y + sp.h / 2)) &lt; 38) {
+      let label = 'Inspeccionar';
+      if (p.accion === 'hay') label = '🌾 Tomar fardo de heno';
+      if (p.accion === 'water') label = '💧 Tomar balde de agua';
+      return { tipo: 'prop', data: p, label };
+    }
+  }
+
+  return null;
+}</file>
+    <file path="src/juego/MotorJuego.jsx">import { useEffect, useRef } from 'react';
+import { LISTA_ANIMALES } from '../utilidades/animalitos';
+import {
+  WORLD_W, WORLD_H, ZOOM_LEVELS,
+  buscarObjetivoInteraccion, esPosicionValida, obtenerCorralAnimal
+} from './mapaArca';
+import {
+  construirGridsTransitables, buscarRutaAStar, crearInstanciasAnimales,
+  actualizarIAAnimales, acariciarPareja, llamarParejaAComer,
+  crearFamiliares, actualizarIAFamiliares
+} from './iaEntidades';
+import {
+  crearLupislupis, actualizarIALupislupis, acariciarLupislupis
+} from './iaLupislupis';
+import { generarAssetsIniciales } from './cargadorSprites';
+import { renderizarEscenaArca } from './renderizadorArca';
+import { crearAudioArca } from './audioArca';
+import './EstilosJuego.css';
+
+const SPAWNS_POR_PISO = {
+  1: { x: 928, y: 416 },
+  2: { x: 928, y: 416 },
+  3: { x: 560, y: 294 }
+};
+
+const TECLAS_DIRECCION = {
+  ArrowUp: 'up', w: 'up',
+  ArrowDown: 'down', s: 'down',
+  ArrowLeft: 'left', a: 'left',
+  ArrowRight: 'right', d: 'right'
+};
+
+export default function MotorJuego({
+  controlRef, desbloqueadosIds = [], modalBloqueante = false,
+  alCambiarPiso, alCambiarZoom, alCambiarCarga, alMostrarDialogo,
+  alCerrarDialogo, alMostrarToast, alAbrirColeccion, alAbrirBitacora,
+  alActualizarFamilia, alCambiarObjetivo, alAssetsListos
+}) {
+  const canvasRef = useRef(null);
+  const propsRef = useRef({});
+
+  useEffect(() =&gt; {
+    propsRef.current = {
+      desbloqueadosIds, modalBloqueante, alCambiarPiso, alCambiarZoom,
+      alCambiarCarga, alMostrarDialogo, alCerrarDialogo, alMostrarToast,
+      alAbrirColeccion, alAbrirBitacora, alActualizarFamilia, alCambiarObjetivo, alAssetsListos
+    };
+  });
+
+  useEffect(() =&gt; {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return undefined;
+
+    const assets = generarAssetsIniciales();
+    const grids = construirGridsTransitables(assets.props);
+    const audio = crearAudioArca();
+    const desbloqueadosSet = new Set(propsRef.current.desbloqueadosIds);
+    const instanciasAnimales = crearInstanciasAnimales();
+    const familiares = crearFamiliares();
+    const lupislupis = crearLupislupis();
+    const zoomInicial = ZOOM_LEVELS[0];
+    const noah = {
+      x: 928, y: 416, w: 24, h: 30, speed: 165,
+      dir: 0, facingLeft: false, frame: 0, animTimer: 0, moving: false,
+      ruta: [], carrying: null,
+      posAntesDormir: null,
+      accion: 'saludar',
+      accionTimer: 1.8,
+      accionFrame: 0,
+      accionAnimTimer: 0
+    };
+    const estado = {
+      pisoActual: 1, tiempo: 0, camX: 0, camY: 0,
+      particulas: [], transicionAlpha: 0, dialogoAbierto: false,
+      objetivoInteraccion: null, descansoTimer: 0,
+      palomaEvento: { activo: false, t: 0 }
+    };
+    const teclas = new Set();
+    let zoomIndex = 0;
+    let zoom = zoomInicial;
+    let rafId;
+    let ultimoFrame = 0;
+    let palomaLista = false;
+    let ultimaFamiliaSnapshot = '';
+
+    canvas.width = zoom.viewW;
+    canvas.height = zoom.viewH;
+    propsRef.current.alAssetsListos?.(assets);
+
+    const mostrarToast = (texto) =&gt; propsRef.current.alMostrarToast?.(texto);
+
+    const lanzarParticulas = (x, y, cantidad) =&gt; {
+      for (let i = 0; i &lt; cantidad; i++) {
+        estado.particulas.push({
+          x: x + (Math.random() - 0.5) * 16,
+          y: y + (Math.random() - 0.5) * 10,
+          esBrillo: i % 2 === 0,
+          vida: 0.7
+        });
+      }
+    };
+
+    const iniciarAccionNoe = (accion, duracion = 1.5, objetivoX = null) =&gt; {
+      noah.accion = accion;
+      noah.accionTimer = duracion;
+      noah.accionFrame = 0;
+      noah.accionAnimTimer = 0;
+      noah.ruta = [];
+      if (objetivoX !== null) noah.facingLeft = objetivoX &lt; noah.x + noah.w / 2;
+    };
+
+    const cancelarAccionNoe = () =&gt; {
+      if (noah.accion === 'dormir' &amp;&amp; noah.posAntesDormir) {
+        noah.x = noah.posAntesDormir.x;
+        noah.y = noah.posAntesDormir.y;
+        noah.posAntesDormir = null;
+      }
+      noah.accion = null;
+      noah.accionTimer = 0;
+      noah.accionFrame = 0;
+      noah.accionAnimTimer = 0;
+      estado.descansoTimer = 0;
+    };
+
+    const cambiarPiso = (piso, spawn = SPAWNS_POR_PISO[piso]) =&gt; {
+      if (!SPAWNS_POR_PISO[piso]) return;
+      cancelarAccionNoe();
+      estado.pisoActual = piso;
+      noah.x = spawn.x;
+      noah.y = spawn.y;
+      noah.ruta = [];
+      noah.moving = false;
+      iniciarAccionNoe('saludar', 1.5);
+      estado.transicionAlpha = 0.35;
+      propsRef.current.alCambiarPiso?.(piso);
+    };
+
+    const setDireccion = (direccion, activa) =&gt; {
+      if (activa) {
+        cancelarAccionNoe();
+        noah.ruta = [];
+        teclas.add(direccion);
+      }
+      else teclas.delete(direccion);
+    };
+
+    const ejecutarAccion = () =&gt; {
+      if (estado.dialogoAbierto) {
+        estado.dialogoAbierto = false;
+        if (noah.accion === 'hablar') cancelarAccionNoe();
+        propsRef.current.alCerrarDialogo?.();
+        return;
+      }
+
+      const objetivo = estado.objetivoInteraccion;
+      if (!objetivo) return;
+
+      if (objetivo.tipo === 'escalera') {
+        cambiarPiso(objetivo.data.destino, {
+          x: objetivo.data.spawnX,
+          y: objetivo.data.spawnY
+        });
+        return;
+      }
+
+      if (objetivo.tipo === 'bitacora') {
+        if (propsRef.current.alAbrirBitacora) propsRef.current.alAbrirBitacora();
+        else propsRef.current.alAbrirColeccion?.();
+        return;
+      }
+
+      if (objetivo.tipo === 'comedor') {
+        iniciarAccionNoe('comiendo', 2.6);
+        lanzarParticulas(noah.x + 12, noah.y - 10, 6);
+        audio.chime();
+        mostrarToast('🍞 ¡Qué rico pan recién horneado y agua fresca!');
+        return;
+      }
+
+      if (objetivo.tipo === 'ventanal') {
+        estado.palomaEvento = { activo: true, t: 0 };
+        iniciarAccionNoe('hablar', 2.4);
+        propsRef.current.alMostrarDialogo?.({
+          titulo: 'El gran ventanal',
+          icono: '🕊️',
+          badge: 'Un mensaje de esperanza',
+          texto: 'Noé deja que la paloma salga del Arca en busca de tierra firme.'
+        });
+        estado.dialogoAbierto = true;
+        audio.paloma();
+        return;
+      }
+
+      if (objetivo.tipo === 'cama_noe') {
+        if (noah.accion === 'dormir') return;
+        const cama = objetivo.data;
+        noah.posAntesDormir = { x: noah.x, y: noah.y };
+        noah.x = Math.round(cama.x + cama.w / 2 - noah.w / 2);
+        noah.y = Math.round(cama.y + cama.h / 2 - 4);
+        estado.descansoTimer = 15;
+        iniciarAccionNoe('dormir', 15);
+        audio.chime();
+        mostrarToast('💤 Noé sube a la cama a descansar... (muévete para despertar)');
+        return;
+      }
+
+      if (objetivo.tipo === 'npc') {
+        const familiar = objetivo.data;
+        iniciarAccionNoe('hablar', 2.4, familiar.x + 12);
+        propsRef.current.alMostrarDialogo?.({
+          titulo: familiar.nombre,
+          icono: familiar.icono,
+          badge: familiar.actividad || 'A bordo',
+          texto: familiar.dialogo,
+          meta: `Actualmente en el Piso ${familiar.piso}.`
+        });
+        estado.dialogoAbierto = true;
+        return;
+      }
+
+      if (objetivo.tipo === 'lupislupis') {
+        iniciarAccionNoe('acariciar', 2.4, objetivo.data.x + 12);
+        acariciarLupislupis(lupislupis, noah.x + noah.w / 2);
+        propsRef.current.alMostrarDialogo?.({
+          titulo: 'Lupislupis',
+          icono: '🐰',
+          badge: lupislupis.actividad || 'Amiga del Arca',
+          texto: lupislupis.dialogo
+        });
+        estado.dialogoAbierto = true;
+        audio.pop();
+        return;
+      }
+
+      if (objetivo.tipo === 'prop') {
+        const prop = objetivo.data;
+        if (prop.accion === 'hay' || prop.accion === 'water') {
+          if (noah.carrying) {
+            mostrarToast('Primero entrega lo que Noé ya está llevando.');
+            return;
+          }
+          noah.carrying = prop.accion;
+          propsRef.current.alCambiarCarga?.(noah.carrying);
+          audio.pop();
+        } else if (prop.msg) {
+          iniciarAccionNoe('hablar', 2.4, prop.x);
+          propsRef.current.alMostrarDialogo?.({
+            titulo: prop.nombre || 'Objeto del Arca',
+            icono: '🔎',
+            badge: 'En el Arca',
+            texto: prop.msg
+          });
+          estado.dialogoAbierto = true;
+        }
+        return;
+      }
+
+      if (objetivo.tipo === 'corral') {
+        const animal = objetivo.data;
+        const corral = obtenerCorralAnimal(animal);
+        const desbloqueado = desbloqueadosSet.has(animal.id);
+        if (!desbloqueado) {
+          iniciarAccionNoe('hablar', 2.4, corral.x + corral.w / 2);
+          propsRef.current.alMostrarDialogo?.({
+            titulo: animal.nombre,
+            icono: animal.icono,
+            badge: 'Bloqueado',
+            texto: `La pareja de ${animal.nombre.toLowerCase()} llegará cuando completes la meta correspondiente.`,
+            meta: animal.meta
+          });
+          estado.dialogoAbierto = true;
+          return;
+        }
+
+        iniciarAccionNoe('acariciar', 2, corral.x + corral.w / 2);
+        if (noah.carrying) {
+          const carga = noah.carrying;
+          noah.carrying = null;
+          propsRef.current.alCambiarCarga?.(null);
+          llamarParejaAComer(instanciasAnimales, animal.id);
+          mostrarToast(carga === 'hay'
+            ? `🌾 Noé dejó heno fresco para ${animal.nombre}.`
+            : `💧 Noé llenó el bebedero de ${animal.nombre}.`);
+          audio.chime();
+          return;
+        }
+
+        acariciarPareja(instanciasAnimales, animal.id);
+        propsRef.current.alMostrarDialogo?.({
+          titulo: animal.nombre,
+          icono: animal.icono,
+          badge: 'Pareja desbloqueada',
+          texto: animal.descripcion,
+          curioso: animal.curioso,
+          meta: animal.meta
+        });
+        estado.dialogoAbierto = true;
+        audio.pop();
+      }
+    };
+
+    const soltarCarga = () =&gt; {
+      noah.carrying = null;
+      propsRef.current.alCambiarCarga?.(null);
+    };
+
+    const llamarTodosAComer = () =&gt; {
+      let count = 0;
+      LISTA_ANIMALES.forEach((animal) =&gt; {
+        if (animal.piso === estado.pisoActual &amp;&amp; desbloqueadosSet.has(animal.id)) {
+          llamarParejaAComer(instanciasAnimales, animal.id);
+          count++;
+        }
+      });
+      audio.campana();
+      cancelarAccionNoe();
+      iniciarAccionNoe('saludar', 1.4);
+      mostrarToast(`🔔 ¡${count} parejas del Piso ${estado.pisoActual} van corriendo a comer!`);
+    };
+
+    const alternarAudio = () =&gt; {
+      audio.activo = !audio.activo;
+      if (audio.activo) {
+        audio.init();
+        audio.pop();
+      }
+      return audio.activo;
+    };
+
+    const siguienteZoom = () =&gt; {
+      zoomIndex = (zoomIndex + 1) % ZOOM_LEVELS.length;
+      zoom = ZOOM_LEVELS[zoomIndex];
+      canvas.width = zoom.viewW;
+      canvas.height = zoom.viewH;
+      propsRef.current.alCambiarZoom?.(zoom.label);
+    };
+
+    const cambiarPisoDesdeControl = (piso) =&gt; {
+      audio.pop();
+      cambiarPiso(piso);
+    };
+
+    const api = {
+      cambiarPiso: cambiarPisoDesdeControl,
+      siguienteZoom,
+      llamarTodosAComer,
+      alternarAudio,
+      cerrarDialogoInterno: () =&gt; {
+        estado.dialogoAbierto = false;
+        if (noah.accion === 'hablar') cancelarAccionNoe();
+      },
+      soltarCarga,
+      setDireccion,
+      ejecutarAccion
+    };
+    if (controlRef) controlRef.current = api;
+    propsRef.current.alCambiarZoom?.(zoom.label);
+    propsRef.current.alCambiarPiso?.(estado.pisoActual);
+
+    const moverNoe = (dt) =&gt; {
+      const arriba = teclas.has('up');
+      const abajo = teclas.has('down');
+      const izquierda = teclas.has('left');
+      const derecha = teclas.has('right');
+      let dx = Number(derecha) - Number(izquierda);
+      let dy = Number(abajo) - Number(arriba);
+      let moviendose = dx !== 0 || dy !== 0;
+
+      if (moviendose) {
+        noah.ruta = [];
+        const longitud = Math.hypot(dx, dy);
+        dx = (dx / longitud) * noah.speed * dt;
+        dy = (dy / longitud) * noah.speed * dt;
+        noah.dir = Math.abs(dx) &gt; Math.abs(dy) ? (dx &lt; 0 ? 2 : 3) : (dy &lt; 0 ? 1 : 0);
+      } else if (noah.ruta.length &gt; 0) {
+        const destino = noah.ruta[0];
+        const vx = destino.x - noah.x;
+        const vy = destino.y - noah.y;
+        const distancia = Math.hypot(vx, vy);
+        const avance = noah.speed * dt;
+        if (distancia &lt;= avance) {
+          noah.x = destino.x;
+          noah.y = destino.y;
+          noah.ruta.shift();
+        } else {
+          dx = (vx / distancia) * avance;
+          dy = (vy / distancia) * avance;
+          noah.dir = Math.abs(dx) &gt; Math.abs(dy) ? (dx &lt; 0 ? 2 : 3) : (dy &lt; 0 ? 1 : 0);
+        }
+        moviendose = true;
+      }
+
+      if (dx || dy) {
+        if (dx !== 0) noah.facingLeft = dx &lt; 0;
+        const nx = noah.x + dx;
+        const ny = noah.y + dy;
+        if (esPosicionValida(estado.pisoActual, nx, noah.y, noah.w, noah.h, assets.props)) noah.x = nx;
+        if (esPosicionValida(estado.pisoActual, noah.x, ny, noah.w, noah.h, assets.props)) noah.y = ny;
+      }
+
+      noah.moving = moviendose;
+      noah.animTimer += dt;
+      if (moviendose &amp;&amp; noah.animTimer &gt;= 0.16) {
+        noah.animTimer = 0;
+        noah.frame = (noah.frame + 1) % 8;
+      } else if (!moviendose) {
+        noah.frame = 0;
+      }
+    };
+
+    const actualizarAccionNoe = (dt) =&gt; {
+      if (!noah.accion) return;
+
+      noah.accionAnimTimer += dt;
+      const pasoAnim = noah.accion === 'dormir'
+        ? (noah.accionFrame &lt; 4 ? 0.35 : 0.48)
+        : (noah.accion === 'comiendo' ? 0.28 : (noah.accion === 'hablar' ? 0.22 : 0.19));
+      if (noah.accionAnimTimer &gt;= pasoAnim) {
+        noah.accionAnimTimer = 0;
+        if (noah.accion === 'dormir') {
+          if (noah.accionFrame === 1) noah.accionFrame = 3;
+          else if (noah.accionFrame &lt; 4) noah.accionFrame += 1;
+          else noah.accionFrame = 4 + ((noah.accionFrame - 4 + 1) % 4);
+        } else {
+          noah.accionFrame = (noah.accionFrame + 1) % 8;
+        }
+      }
+
+      if (noah.accionTimer &gt; 0) noah.accionTimer -= dt;
+      const mantenerHablando = noah.accion === 'hablar' &amp;&amp; estado.dialogoAbierto;
+      if (noah.accionTimer &lt;= 0 &amp;&amp; !mantenerHablando) cancelarAccionNoe();
+    };
+
+    const actualizar = (dt) =&gt; {
+      estado.tiempo += dt;
+      actualizarAccionNoe(dt);
+      moverNoe(dt);
+      actualizarIAAnimales(instanciasAnimales, dt, desbloqueadosSet, estado.pisoActual, (x, y, cantidad) =&gt; {
+        for (let i = 0; i &lt; cantidad; i++) {
+          estado.particulas.push({ x: x + Math.random() * 18, y: y + Math.random() * 12, esBrillo: true, vida: 0.7 });
+        }
+      });
+      actualizarIAFamiliares(familiares, grids, dt);
+      actualizarIALupislupis(lupislupis, grids, dt);
+      estado.descansoTimer = Math.max(0, estado.descansoTimer - dt);
+      estado.particulas = estado.particulas
+        .map((particula) =&gt; ({ ...particula, vida: particula.vida - dt, y: particula.y - dt * 12 }))
+        .filter((particula) =&gt; particula.vida &gt; 0);
+      if (estado.transicionAlpha &gt; 0) estado.transicionAlpha = Math.max(0, estado.transicionAlpha - dt);
+      if (estado.palomaEvento.activo) {
+        estado.palomaEvento.t += dt;
+        if (estado.palomaEvento.t &gt; 4.4) {
+          estado.palomaEvento = { activo: false, t: 0 };
+          if (!palomaLista) {
+            palomaLista = true;
+            mostrarToast('La paloma regresó con una hoja de olivo. ¡Hay esperanza!');
+          }
+        }
+      }
+
+      const objetivo = buscarObjetivoInteraccion(
+        estado.pisoActual, noah, desbloqueadosSet, familiares, assets.props, lupislupis
+      );
+      if (objetivo?.label !== estado.objetivoInteraccion?.label) {
+        estado.objetivoInteraccion = objetivo;
+        propsRef.current.alCambiarObjetivo?.(objetivo?.label || '');
+      } else {
+        estado.objetivoInteraccion = objetivo;
+      }
+      const estadoFamilia = [
+        ...familiares.map((f) =&gt; ({
+          id: f.id, nombre: f.nombre, icono: f.icono, piso: f.piso, actividad: f.actividad
+        })),
+        {
+          id: lupislupis.id, nombre: lupislupis.nombre, icono: lupislupis.icono,
+          piso: lupislupis.piso, actividad: lupislupis.actividad
+        }
+      ];
+      const familiaSnapshot = JSON.stringify(estadoFamilia);
+      if (familiaSnapshot !== ultimaFamiliaSnapshot) {
+        ultimaFamiliaSnapshot = familiaSnapshot;
+        propsRef.current.alActualizarFamilia?.(estadoFamilia);
+      }
+
+      estado.camX = Math.max(0, Math.min(WORLD_W - zoom.viewW, noah.x + noah.w / 2 - zoom.viewW / 2));
+      estado.camY = Math.max(0, Math.min(WORLD_H - zoom.viewH, noah.y + noah.h / 2 - zoom.viewH / 2));
+      renderizarEscenaArca({
+        ctx, zoom, estado, noah, assets, instanciasAnimales, familiares,
+        lupislupis, desbloqueadosSet
+      });
+    };
+
+    const frame = (timestamp) =&gt; {
+      const dt = ultimoFrame ? Math.min((timestamp - ultimoFrame) / 1000, 0.05) : 0;
+      ultimoFrame = timestamp;
+      desbloqueadosSet.clear();
+      propsRef.current.desbloqueadosIds.forEach((id) =&gt; desbloqueadosSet.add(id));
+      if (!propsRef.current.modalBloqueante) actualizar(dt);
+      else renderizarEscenaArca({
+        ctx, zoom, estado, noah, assets, instanciasAnimales, familiares,
+        lupislupis, desbloqueadosSet
+      });
+      rafId = requestAnimationFrame(frame);
+    };
+
+    const alPresionarTecla = (event) =&gt; {
+      const input = event.target instanceof HTMLElement
+        &amp;&amp; (event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName));
+      if (input || propsRef.current.modalBloqueante) return;
+      const direccion = TECLAS_DIRECCION[event.key] || TECLAS_DIRECCION[event.key.toLowerCase()];
+      if (direccion) {
+        event.preventDefault();
+        cancelarAccionNoe();
+        noah.ruta = [];
+        teclas.add(direccion);
+      } else if (event.key === ' ' || event.key.toLowerCase() === 'e') {
+        event.preventDefault();
+        ejecutarAccion();
+      }
+    };
+    const alSoltarTecla = (event) =&gt; {
+      const direccion = TECLAS_DIRECCION[event.key] || TECLAS_DIRECCION[event.key.toLowerCase()];
+      if (direccion) teclas.delete(direccion);
+    };
+    const alPerderFoco = () =&gt; teclas.clear();
+    const alHacerClick = (event) =&gt; {
+      if (propsRef.current.modalBloqueante) return;
+      cancelarAccionNoe();
+      if (estado.dialogoAbierto) {
+        estado.dialogoAbierto = false;
+        propsRef.current.alCerrarDialogo?.();
+      }
+      const rect = canvas.getBoundingClientRect();
+      const destinoX = ((event.clientX - rect.left) / rect.width) * zoom.viewW + estado.camX;
+      const destinoY = ((event.clientY - rect.top) / rect.height) * zoom.viewH + estado.camY;
+      noah.ruta = buscarRutaAStar(grids[estado.pisoActual], noah.x, noah.y, destinoX - 12, destinoY - 24);
+    };
+
+    window.addEventListener('keydown', alPresionarTecla);
+    window.addEventListener('keyup', alSoltarTecla);
+    window.addEventListener('blur', alPerderFoco);
+    canvas.addEventListener('pointerdown', alHacerClick);
+    rafId = requestAnimationFrame(frame);
+
+    return () =&gt; {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('keydown', alPresionarTecla);
+      window.removeEventListener('keyup', alSoltarTecla);
+      window.removeEventListener('blur', alPerderFoco);
+      canvas.removeEventListener('pointerdown', alHacerClick);
+      if (controlRef?.current === api) controlRef.current = null;
+    };
+  }, [controlRef]);
+
+  return (
+    &lt;canvas
+      ref={canvasRef}
+      className="block h-full w-full touch-none"
+      aria-label="Juego interactivo del Arca de Noé"
+      role="img"
+    /&gt;
+  );
+}
+</file>
+    <file path="src/juego/renderizadorArca.js">// src/juego/renderizadorArca.js
+import { LISTA_ANIMALES } from '../utilidades/animalitos';
+import {
+  WORLD_W, WORLD_H, ESCALERAS_POR_PISO, HABITACIONES_PISO_3,
+  MESA_COMEDOR, MESA_BITACORA, VENTANAL_PISO_3, PROPS_POR_PISO,
+  obtenerCorralAnimal
+} from './mapaArca';
+import {
+  px, sombraOval, dibujarSpriteAnimal, obtenerFondoPNGPiso,
+  dibujarLupislupis, dibujarSpriteNoe, dibujarFamiliar
+} from './cargadorSprites';
+
+function dibujarMueblePNG(ctx, mueble, x, y, w = mueble?.w, h = mueble?.h, frame = 0) {
+  if (!mueble?.entrada?.lista || mueble.entrada.error) return false;
+  const cols = mueble.cols || 1;
+  const rows = mueble.rows || 1;
+  if (cols * rows &gt; 1) {
+    const frameIndex = Math.floor(frame) % (cols * rows);
+    const frameW = mueble.entrada.img.width / cols;
+    const frameH = mueble.entrada.img.height / rows;
+    ctx.drawImage(
+      mueble.entrada.img,
+      (frameIndex % cols) * frameW,
+      Math.floor(frameIndex / cols) * frameH,
+      frameW,
+      frameH,
+      x,
+      y,
+      w,
+      h
+    );
+  } else {
+    ctx.drawImage(mueble.entrada.img, x, y, w, h);
+  }
+  return true;
+}
+
+function dibujarHabitacionParedes(ctx, hab, esParteSuperior) {
+  const wallH = 14;
+  if (esParteSuperior) {
+    if (hab.doorTop) {
+      px(ctx, hab.x, hab.y, hab.doorX - hab.x, wallH, '#3b2110');
+      px(ctx, hab.doorX + hab.doorW, hab.y, (hab.x + hab.w) - (hab.doorX + hab.doorW), wallH, '#3b2110');
+    } else {
+      px(ctx, hab.x, hab.y, hab.w, wallH, '#3b2110');
+    }
+    px(ctx, hab.x, hab.y, 12, hab.h, '#4a2b16');
+    px(ctx, hab.x + hab.w - 12, hab.y, 12, hab.h, '#4a2b16');
+  } else if (!hab.doorTop) {
+    px(ctx, hab.x, hab.y + hab.h - wallH, hab.doorX - hab.x, wallH, '#4a2b16');
+    px(ctx, hab.doorX + hab.doorW, hab.y + hab.h - wallH, (hab.x + hab.w) - (hab.doorX + hab.doorW), wallH, '#4a2b16');
+  } else {
+    px(ctx, hab.x, hab.y + hab.h - wallH, hab.w, wallH, '#4a2b16');
+  }
+}
+
+function dibujarMueblesHabitacion(ctx, hab, tiempo, props) {
+  const c = hab.cama;
+  const camaPNG = props.muebles[`cama_${hab.id}`];
+  if (!dibujarMueblePNG(ctx, camaPNG, c.x, c.y, c.w, camaPNG?.h || c.h)) {
+    sombraOval(ctx, c.x + c.w / 2, c.y + c.h + 2, c.w / 2, 6);
+    px(ctx, c.x, c.y, c.w, c.h, '#24140a');
+    px(ctx, c.x + 2, c.y + 2, c.w - 4, 12, '#6b3e1f');
+    px(ctx, c.x + 4, c.y + 14, c.w - 8, c.h - 18, '#f8fafc');
+    px(ctx, c.x + 8, c.y + 16, 28, 14, '#e2e8f0');
+    px(ctx, c.x + 48, c.y + 16, 28, 14, '#e2e8f0');
+    px(ctx, c.x + 4, c.y + 32, c.w - 8, c.h - 36, hab.manta);
+    px(ctx, c.x + 4, c.y + 32, c.w - 8, 5, hab.bordeManta);
+    px(ctx, c.x + 8, c.y + 39, c.w - 16, 12, hab.mantaH);
+  }
+
+  const mn = hab.mesaNoche;
+  if (!dibujarMueblePNG(ctx, props.muebles.mesaNoche, mn.x, mn.y, mn.w, mn.h)) {
+    px(ctx, mn.x, mn.y, mn.w, mn.h, '#24140a');
+    px(ctx, mn.x + 2, mn.y + 2, mn.w - 4, mn.h - 4, '#8c562c');
+    px(ctx, mn.x + 12, mn.y + 6, 8, 8, '#d97706');
+  }
+  px(ctx, mn.x + 15, mn.y + 2, 2, 5, Math.sin(tiempo * 10 + mn.x) &gt; 0 ? '#fef08a' : '#facc15');
+
+  const b = hab.baul;
+  px(ctx, b.x, b.y, b.w, b.h, '#24140a');
+  px(ctx, b.x + 2, b.y + 2, b.w - 4, b.h - 4, '#784824');
+  px(ctx, b.x + 2, b.y + 12, b.w - 4, 3, '#f59e0b');
+  px(ctx, b.x + b.w / 2 - 4, b.y + 10, 8, 7, '#fde047');
+
+  ctx.fillStyle = 'rgba(254, 243, 199, 0.85)';
+  ctx.font = 'bold 9px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(hab.nombre.replace('Habitación de ', ''), hab.x + hab.w / 2, hab.y + 26);
+}
+
+function dibujarMesaComedor(ctx, props) {
+  const m = MESA_COMEDOR;
+  if (dibujarMueblePNG(ctx, props.muebles.mesaComedor, m.x, m.y - 20)) return;
+  sombraOval(ctx, m.x + m.w / 2, m.y + m.h + 4, m.w / 2, 10);
+  px(ctx, m.x + 24, m.y - 16, m.w - 48, 12, '#6b3e1f');
+  px(ctx, m.x + 24, m.y + m.h + 6, m.w - 48, 12, '#6b3e1f');
+  px(ctx, m.x, m.y, m.w, m.h, '#24140a');
+  px(ctx, m.x + 4, m.y + 4, m.w - 8, m.h - 12, '#9c653b');
+  px(ctx, m.x + 4, m.y + m.h - 8, m.w - 8, 5, '#5c3518');
+  px(ctx, m.x + 20, m.y + 24, m.w - 40, 32, '#fef3c7');
+  px(ctx, m.x + 46, m.y + 30, 24, 16, '#d97706');
+  px(ctx, m.x + 50, m.y + 32, 16, 6, '#fcd34d');
+  px(ctx, m.x + 108, m.y + 28, 22, 18, '#b85a35');
+  px(ctx, m.x + 162, m.y + 30, 12, 12, '#ef4444');
+  px(ctx, m.x + 176, m.y + 32, 12, 12, '#22c55e');
+}
+
+function dibujarEscaleras(ctx, pisoActual, tiempo) {
+  ESCALERAS_POR_PISO[pisoActual].forEach((e) =&gt; {
+    px(ctx, e.x, e.y, e.w, e.h, '#21120a');
+    px(ctx, e.x + 3, e.y + 2, e.w - 6, e.h - 4, '#59361e');
+    for (let sy = e.y + 4; sy &lt; e.y + e.h - 4; sy += 7) {
+      px(ctx, e.x + 6, sy, e.w - 12, 5, '#a67246');
+    }
+    const floatY = Math.round(Math.sin(tiempo * 4) * 2);
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(e.label, e.x + e.w / 2, e.y - 8 + floatY);
+  });
+}
+
+function dibujarVentanalPiso3(ctx, estado, cantidadDesbloqueados) {
+  if (estado.pisoActual !== 3) return;
+  const v = VENTANAL_PISO_3;
+  const hayArcoiris = cantidadDesbloqueados &gt;= 10;
+
+  px(ctx, v.x - 6, v.y - 4, v.w + 12, v.h + 8, '#1f1108');
+  px(ctx, v.x - 4, v.y - 2, v.w + 8, v.h + 4, '#7d4f2a');
+  px(ctx, v.x, v.y, v.w, v.h, hayArcoiris ? '#38bdf8' : '#334155');
+
+  if (hayArcoiris) {
+    ['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7'].forEach((col, i) =&gt; {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(v.x + v.w / 2, v.y + v.h + 18, 92 - i * 4, Math.PI, 0);
+      ctx.stroke();
+    });
+  } else {
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+    for (let i = 0; i &lt; 28; i++) {
+      const rx = v.x + ((i * 29 + Math.floor(estado.tiempo * 40)) % (v.w - 6));
+      const ry = v.y + ((i * 19 + Math.floor(estado.tiempo * 110)) % (v.h - 10));
+      ctx.fillRect(rx, ry, 2, 7);
+    }
+  }
+  for (let bx = v.x + 84; bx &lt; v.x + v.w; bx += 84) px(ctx, bx, v.y, 4, v.h, '#4a2c16');
+  px(ctx, v.x, v.y + 34, v.w, 3, '#4a2c16');
+
+  if (estado.palomaEvento.activo) {
+    const t = estado.palomaEvento.t;
+    const ida = t &lt; 2.2;
+    const p = ida ? (t / 2.2) : ((t - 2.2) / 2.2);
+    const pxPos = ida ? v.x + v.w / 2 + Math.sin(p * Math.PI) * 70 : v.x + v.w / 2 - Math.sin(p * Math.PI) * 50;
+    const pyPos = ida ? v.y + v.h - p * 60 : v.y + 12 + p * 56;
+    const wing = Math.sin(estado.tiempo * 22) &gt; 0 ? -4 : 3;
+    px(ctx, pxPos - 5, pyPos, 10, 6, '#ffffff');
+    px(ctx, pxPos - 8, pyPos + wing, 7, 3, '#e2e8f0');
+    px(ctx, pxPos + 2, pyPos + wing, 7, 3, '#e2e8f0');
+    if (!ida) px(ctx, pxPos + 4, pyPos + 4, 7, 2, '#22c55e');
+  }
+}
+
+function dibujarMesaBitacora(ctx) {
+  const m = MESA_BITACORA;
+  px(ctx, m.x, m.y, m.w, m.h, '#24140a');
+  px(ctx, m.x + 3, m.y + 3, m.w - 6, m.h - 10, '#8c5830');
+  px(ctx, m.x + 20, m.y + 12, 42, 32, '#fef3c7');
+  px(ctx, m.x + 24, m.y + 18, 32, 2, '#92400e');
+  px(ctx, m.x + 24, m.y + 26, 28, 2, '#b45309');
+  px(ctx, m.x + 76, m.y + 24, 10, 10, '#1e293b');
+  px(ctx, m.x + 80, m.y + 12, 3, 14, '#f8fafc');
+}
+
+function dibujarCercaHorizontal(ctx, x, y, w, conPuerta = false) {
+  px(ctx, x, y - 14, w, 5, '#26150a');
+  px(ctx, x + 1, y - 13, w - 2, 3, '#8f5b34');
+  px(ctx, x, y - 6, w, 5, '#26150a');
+  px(ctx, x + 1, y - 5, w - 2, 3, '#784a28');
+  for (let pxX = x; pxX &lt;= x + w - 8; pxX += 28) {
+    px(ctx, pxX, y - 18, 8, 20, '#26150a');
+    px(ctx, pxX + 1, y - 17, 6, 18, '#9c653b');
+  }
+  if (conPuerta) {
+    const gx = x + w / 2 - 18;
+    px(ctx, gx, y - 16, 36, 17, '#6b3e1f');
+    px(ctx, gx + 2, y - 14, 32, 3, '#cca06e');
+    px(ctx, gx + 2, y - 7, 32, 3, '#cca06e');
+  }
+}
+
+function dibujarCercasLaterales(ctx, r) {
+  [r.x, r.x + r.w - 7].forEach((lx) =&gt; {
+    px(ctx, lx, r.y - 10, 7, r.h + 10, '#26150a');
+    px(ctx, lx + 1, r.y - 9, 5, r.h + 8, '#87542e');
+  });
+}
+
+function dibujarMinimapa(ctx, viewW, viewH, estado, noah, desbloqueadosSet, familiares, lupislupis) {
+  const mw = 136;
+  const mh = 60;
+  const mx = viewW - mw - 10;
+  const my = viewH - mh - 10;
+  const sx = mw / WORLD_W;
+  const sy = mh / WORLD_H;
+
+  ctx.fillStyle = 'rgba(18, 11, 7, 0.82)';
+  ctx.fillRect(mx - 2, my - 2, mw + 4, mh + 4);
+  ctx.strokeStyle = '#966846';
+  ctx.strokeRect(mx - 1.5, my - 1.5, mw + 3, mh + 3);
+
+  LISTA_ANIMALES.filter((a) =&gt; a.piso === estado.pisoActual).forEach((a) =&gt; {
+    const r = obtenerCorralAnimal(a);
+    ctx.fillStyle = desbloqueadosSet.has(a.id) ? '#22c55e' : '#78716c';
+    ctx.fillRect(mx + r.x * sx, my + r.y * sy, r.w * sx, r.h * sy);
+  });
+  if (estado.pisoActual === 3) {
+    HABITACIONES_PISO_3.forEach((h) =&gt; {
+      ctx.fillStyle = h.mantaH;
+      ctx.fillRect(mx + h.x * sx, my + h.y * sy, h.w * sx, h.h * sy);
+    });
+  }
+
+  ESCALERAS_POR_PISO[estado.pisoActual].forEach((e) =&gt; {
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(mx + e.x * sx, my + e.y * sy, e.w * sx, e.h * sy);
+  });
+
+  familiares.filter((f) =&gt; f.piso === estado.pisoActual).forEach((f) =&gt; {
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(mx + f.x * sx - 1, my + f.y * sy - 1, 2.5, 2.5);
+  });
+
+  if (lupislupis &amp;&amp; lupislupis.piso === estado.pisoActual) {
+    ctx.fillStyle = '#f43f5e';
+    ctx.fillRect(mx + lupislupis.x * sx - 1.5, my + lupislupis.y * sy - 1.5, 3, 3);
+  }
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(mx + noah.x * sx - 1.5, my + noah.y * sy - 1.5, 3.5, 3.5);
+}
+
+export function renderizarEscenaArca({
+  ctx, zoom, estado, noah, assets, instanciasAnimales, familiares, lupislupis, desbloqueadosSet
+}) {
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, zoom.viewW, zoom.viewH);
+
+  const cx = Math.round(estado.camX);
+  const cy = Math.round(estado.camY);
+
+  ctx.save();
+  ctx.translate(-cx, -cy);
+
+  const fondoPNG = obtenerFondoPNGPiso(estado.pisoActual);
+  if (fondoPNG) ctx.drawImage(fondoPNG, 0, 0, WORLD_W, WORLD_H);
+  else ctx.drawImage(assets.fondos[estado.pisoActual], 0, 0);
+
+  dibujarVentanalPiso3(ctx, estado, desbloqueadosSet.size);
+  dibujarEscaleras(ctx, estado.pisoActual, estado.tiempo);
+
+  if (noah.ruta &amp;&amp; noah.ruta.length &gt; 0) {
+    const destino = noah.ruta[noah.ruta.length - 1];
+    const pulso = 6 + Math.sin(estado.tiempo * 8) * 2;
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(destino.x + 12, destino.y + 24, pulso + 4, pulso * 0.55 + 2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const renderables = [];
+  const troughFrame = Math.floor(estado.tiempo * 2.5) % 2;
+  const frameBebedero = Math.floor(estado.tiempo * 6);
+
+  // Corrales y animales del piso actual (P1, P2 y ala derecha de P3)
+  LISTA_ANIMALES.filter((a) =&gt; a.piso === estado.pisoActual).forEach((animal) =&gt; {
+    const r = obtenerCorralAnimal(animal);
+    const activo = desbloqueadosSet.has(animal.id);
+    const esObjetivo = estado.objetivoInteraccion?.tipo === 'corral'
+      &amp;&amp; estado.objetivoInteraccion.data?.id === animal.id;
+
+    renderables.push({
+      sortY: r.y + 4,
+      draw: () =&gt; {
+        dibujarCercasLaterales(ctx, r);
+        dibujarCercaHorizontal(ctx, r.x, r.y + 4, r.w, false);
+      }
+    });
+    renderables.push({
+      sortY: r.y + 38,
+      draw: () =&gt; { ctx.drawImage(assets.props.hay_bale.canvas, r.x + 14, r.y + 14); }
+    });
+    renderables.push({
+      sortY: r.y + 42,
+      draw: () =&gt; {
+        const bebedero = assets.props.muebles.bebedero;
+        if (!dibujarMueblePNG(
+          ctx,
+          bebedero,
+          r.x + r.w - 108,
+          r.y + 28,
+          bebedero.w,
+          bebedero.h,
+          frameBebedero
+        )) {
+          ctx.drawImage(assets.props.trough_frames[troughFrame], r.x + r.w - 86, r.y + 34);
+        }
+      }
+    });
+    renderables.push({
+      sortY: r.y + r.h - 32,
+      draw: () =&gt; {
+        ctx.drawImage(assets.props.feeders[animal.comida], Math.round(r.x + r.w / 2 - 18), r.y + r.h - 52);
+      }
+    });
+    if (!activo) {
+      renderables.push({
+        sortY: r.y + r.h * 0.55,
+        draw: () =&gt; {
+          const s = assets.props.sign_locked;
+          ctx.drawImage(s.canvas, Math.round(r.x + (r.w - s.w) / 2), Math.round(r.y + (r.h - s.h) / 2));
+        }
+      });
+    }
+    renderables.push({
+      sortY: r.y + r.h + 1,
+      draw: () =&gt; {
+        dibujarCercaHorizontal(ctx, r.x, r.y + r.h, r.w, true);
+        if (esObjetivo) {
+          const alpha = 0.55 + Math.sin(estado.tiempo * 7) * 0.25;
+          ctx.save();
+          ctx.strokeStyle = `rgba(253, 224, 71, ${alpha.toFixed(2)})`;
+          ctx.lineWidth = 3;
+          ctx.strokeRect(r.x - 2, r.y - 6, r.w + 4, r.h + 8);
+          ctx.restore();
+        }
+      }
+    });
+  });
+
+  instanciasAnimales.forEach((inst) =&gt; {
+    if (inst.piso !== estado.pisoActual || !desbloqueadosSet.has(inst.especieId)) return;
+    const especie = LISTA_ANIMALES.find((a) =&gt; a.id === inst.especieId);
+    renderables.push({
+      sortY: inst.y + 20,
+      draw: () =&gt; {
+        const res = dibujarSpriteAnimal(ctx, inst, especie, assets.animales);
+        const dx = Math.round(inst.x);
+        const dy = Math.round(inst.y);
+        if (inst.state === 'approach') {
+          const by = dy - 34 + Math.round(Math.sin(estado.tiempo * 8) * 2);
+          px(ctx, dx - 9, by - 8, 18, 13, '#1f1621');
+          px(ctx, dx - 8, by - 7, 16, 11, '#fffbeb');
+          px(ctx, dx - 3, by - 5, 6, 6, '#22c55e');
+          px(ctx, dx - 1, by - 4, 2, 2, '#fef08a');
+        } else if (inst.state === 'approach_water') {
+          const by = dy - 34 + Math.round(Math.sin(estado.tiempo * 8) * 2);
+          px(ctx, dx - 9, by - 8, 18, 13, '#1f1621');
+          px(ctx, dx - 8, by - 7, 16, 11, '#f0f9ff');
+          px(ctx, dx - 2, by - 5, 5, 6, '#0284c7');
+          px(ctx, dx - 1, by - 4, 2, 2, '#bae6fd');
+        } else if (inst.state === 'sleep' &amp;&amp; !res.tieneAccion) {
+          ctx.fillStyle = '#bae6fd';
+          ctx.font = 'bold 10px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('zZ', dx + 10, dy - 22 - Math.round(Math.sin(estado.tiempo * 3) * 3));
+        } else if (inst.state === 'pet' &amp;&amp; !res.tieneAccion) {
+          ctx.fillStyle = '#fb7185';
+          ctx.font = 'bold 11px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('♥', dx, dy - 26 - Math.round(Math.sin(estado.tiempo * 10) * 3));
+        }
+      }
+    });
+  });
+
+  if (estado.pisoActual === 3) {
+    HABITACIONES_PISO_3.forEach((hab) =&gt; {
+      renderables.push({ sortY: hab.y + 14, draw: () =&gt; dibujarHabitacionParedes(ctx, hab, true) });
+      renderables.push({ sortY: hab.y + 100, draw: () =&gt; dibujarMueblesHabitacion(ctx, hab, estado.tiempo, assets.props) });
+      renderables.push({ sortY: hab.y + hab.h, draw: () =&gt; dibujarHabitacionParedes(ctx, hab, false) });
+    });
+    renderables.push({ sortY: MESA_COMEDOR.y + MESA_COMEDOR.h, draw: () =&gt; dibujarMesaComedor(ctx, assets.props) });
+    renderables.push({ sortY: MESA_BITACORA.y + MESA_BITACORA.h, draw: () =&gt; dibujarMesaBitacora(ctx) });
+  }
+
+  familiares.filter((f) =&gt; f.piso === estado.pisoActual).forEach((npc) =&gt; {
+    renderables.push({ sortY: npc.y + 30, draw: () =&gt; dibujarFamiliar(ctx, npc, estado.tiempo) });
+  });
+
+  if (lupislupis &amp;&amp; lupislupis.piso === estado.pisoActual) {
+    renderables.push({
+      sortY: lupislupis.y + 28,
+      draw: () =&gt; dibujarLupislupis(ctx, lupislupis, estado.tiempo)
+    });
+  }
+
+  (PROPS_POR_PISO[estado.pisoActual] || []).forEach((p) =&gt; {
+    const mueble = p.tipo === 'trough' ? assets.props.muebles.bebedero
+      : p.tipo === 'jar_large' ? assets.props.muebles.anforaGrande
+      : p.tipo === 'jar_small' ? assets.props.muebles.anforaPequena
+      : null;
+    const imgPNG = mueble?.entrada?.lista &amp;&amp; !mueble.entrada.error ? mueble.entrada.img : null;
+    const img = imgPNG || (p.tipo === 'trough' ? assets.props.trough_frames[troughFrame]
+      : p.tipo === 'water_station' ? assets.props.water_station_frames[troughFrame]
+      : assets.props[p.tipo].canvas);
+    const h = p.tipo === 'trough' ? 20 : (p.tipo === 'water_station' ? 28 : assets.props[p.tipo].h);
+    const w = mueble ? mueble.w
+      : p.tipo === 'trough' ? 34
+      : p.tipo === 'water_station' ? 42
+      : assets.props[p.tipo].w;
+    const drawH = mueble ? mueble.h : h;
+    renderables.push({
+      sortY: p.y + drawH,
+      draw: () =&gt; {
+        if (!imgPNG || !dibujarMueblePNG(ctx, mueble, p.x, p.y, w, drawH, frameBebedero)) {
+          ctx.drawImage(img, p.x, p.y, w, drawH);
+        }
+      }
+    });
+  });
+
+  let noeUsoPNG = false;
+
+  renderables.push({
+    sortY: noah.accion === 'dormir' ? noah.y + noah.h + 120 : noah.y + noah.h,
+    draw: () =&gt; {
+      const res = dibujarSpriteNoe(ctx, noah, estado, assets.noe);
+      noeUsoPNG = res.usoPNG;
+      if (!res.llevaSpriteCarga) {
+        const offsetCargaY = res.usoPNG ? 44 : 20;
+        if (noah.carrying === 'hay') ctx.drawImage(assets.props.hay_bale.canvas, Math.round(noah.x - 2), Math.round(noah.y - offsetCargaY));
+        if (noah.carrying === 'water') ctx.drawImage(assets.props.bucket.canvas, Math.round(noah.x + 3), Math.round(noah.y - offsetCargaY + 3));
+      }
+      if (estado.descansoTimer &gt; 0 &amp;&amp; !(res.usoPNG &amp;&amp; noah.accion === 'dormir')) {
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 12px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('Zzz...', noah.x + 12, noah.y - 12 - Math.round(Math.sin(estado.tiempo * 5) * 4));
+      }
+    }
+  });
+
+  renderables.sort((a, b) =&gt; a.sortY - b.sortY);
+  renderables.forEach((item) =&gt; item.draw());
+
+  estado.particulas.forEach((p) =&gt; {
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
+    if (p.esBrillo) {
+      px(ctx, x, y, 4, 1, '#fef08a');
+      px(ctx, x + 1, y - 1, 1, 4, '#fef08a');
+    } else {
+      px(ctx, x + 1, y, 2, 1, '#fb7185');
+      px(ctx, x + 4, y, 2, 1, '#fb7185');
+      px(ctx, x, y + 1, 7, 2, '#f43f5e');
+      px(ctx, x + 1, y + 3, 5, 1, '#f43f5e');
+      px(ctx, x + 2, y + 4, 3, 1, '#e11d48');
+    }
+  });
+
+  if (!estado.dialogoAbierto &amp;&amp; estado.objetivoInteraccion) {
+    const texto = estado.objetivoInteraccion.label;
+    const floatY = Math.round(Math.sin(estado.tiempo * 5) * 2);
+    const bx = noah.x + noah.w / 2;
+    const baseY = noeUsoPNG ? (noah.carrying ? 62 : 40) : (noah.carrying ? 28 : 14);
+    const by = noah.y - baseY + floatY;
+    ctx.font = 'bold 10px monospace';
+    const tw = ctx.measureText(texto).width + 16;
+    px(ctx, bx - tw / 2, by - 12, tw, 17, 'rgba(20, 12, 8, 0.92)');
+    ctx.strokeStyle = '#f5b942';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(Math.round(bx - tw / 2) + 0.5, Math.round(by - 12) + 0.5, Math.round(tw), 17);
+    ctx.fillStyle = '#fef08a';
+    ctx.textAlign = 'center';
+    ctx.fillText(texto, bx, by);
+  }
+
+  ctx.restore();
+  dibujarMinimapa(ctx, zoom.viewW, zoom.viewH, estado, noah, desbloqueadosSet, familiares, lupislupis);
+
+  if (estado.transicionAlpha &gt; 0) {
+    ctx.fillStyle = `rgba(16, 10, 6, ${estado.transicionAlpha})`;
+    ctx.fillRect(0, 0, zoom.viewW, zoom.viewH);
+  }
+}</file>
+    <file path="src/juego/sprites/animales.js">import { SPRITE_SIZE } from '../mapaArca';
+import { cargarImagenCache } from './cacheAssets';
+import { crearOffscreen, px, sombraOval } from './canvas';
+
+const PALETAS_ESPECIES = {
+  leones: { arch: 'lion', c1: '#fae19c', c2: '#ebb54b', c3: '#c98724', c4: '#8f5212', belly: '#fff2cc', mane: '#7c2d12', maneH: '#b45309' },
+  elefantes: { arch: 'heavy', c1: '#cbd5e1', c2: '#94a3b8', c3: '#64748b', c4: '#475569', belly: '#e2e8f0', trunk: true },
+  jirafas: { arch: 'giraffe', c1: '#fef08a', c2: '#f5be49', c3: '#d48d22', c4: '#9c5a12', belly: '#fffbeb', spot: '#78350f' },
+  rinocerontes: { arch: 'heavy', c1: '#b4bec9', c2: '#808b99', c3: '#5a6470', c4: '#3c444f', belly: '#cbd5e1', horn: true },
+  osos: { arch: 'chubby', c1: '#b8764b', c2: '#8c4f28', c3: '#663416', c4: '#421f0c', belly: '#dfb089' },
+  ciervos: { arch: 'deer', c1: '#e6a36e', c2: '#c2743c', c3: '#944f20', c4: '#633110', belly: '#fce7cf' },
+  pandas: { arch: 'chubby', c1: '#ffffff', c2: '#f1f5f9', c3: '#cbd5e1', c4: '#94a3b8', belly: '#ffffff', patch: '#1f1b24' },
+  ovejas: { arch: 'fluffy', c1: '#ffffff', c2: '#f5f0e6', c3: '#d6cdc0', c4: '#a89f91', belly: '#ffffff', face: '#524b47' },
+  zorros: { arch: 'fox', c1: '#fdba74', c2: '#f97316', c3: '#c2410c', c4: '#7c2d12', belly: '#fff7ed', tailTip: '#ffffff' },
+  pandas_rojos: { arch: 'redpanda', c1: '#fca568', c2: '#e05a26', c3: '#a83412', c4: '#471a14', belly: '#fff3e0', darkLegs: '#29171c' },
+  mapaches: { arch: 'raccoon', c1: '#cbd5e1', c2: '#8e97a4', c3: '#5f6775', c4: '#3b404d', belly: '#e2e8f0', mask: '#241e29' },
+  ardillas: { arch: 'squirrel', c1: '#fcd095', c2: '#d98a45', c3: '#a85a20', c4: '#6e3510', belly: '#ffedd5' },
+  tortugas: { arch: 'turtle', c1: '#86efac', c2: '#4ade80', c3: '#16a34a', c4: '#14532d', belly: '#fef08a', shellF: '#a85228' },
+  koalas: { arch: 'chubby', c1: '#e2e8f0', c2: '#a8b3c2', c3: '#737f91', c4: '#4b5563', belly: '#f8fafc', nose: '#1f1621' },
+  lobos: { arch: 'wolf', c1: '#6b7280', c2: '#3f4454', c3: '#262936', c4: '#171821', belly: '#9ca3af' },
+  buhos: { arch: 'owl', c1: '#ffffff', c2: '#fef08a', c3: '#f59e0b', c4: '#b45309', belly: '#ffffff' },
+  caballos: { arch: 'deer', c1: '#c08457', c2: '#92542b', c3: '#6b3818', c4: '#42200a', belly: '#e6c29f' },
+  camellos: { arch: 'heavy', c1: '#f5d796', c2: '#d4a353', c3: '#a67428', c4: '#6e4912', belly: '#fef3c7' },
+  cebras: { arch: 'deer', c1: '#ffffff', c2: '#e2e8f0', c3: '#94a3b8', c4: '#1f1621', belly: '#ffffff', patch: '#1f1621' },
+  hipopotamos: { arch: 'heavy', c1: '#c4b5fd', c2: '#8b7da8', c3: '#64587d', c4: '#423954', belly: '#ddd6fe' },
+  canguros: { arch: 'fox', c1: '#e6a875', c2: '#bf7943', c3: '#8f5223', c4: '#5c3210', belly: '#fde6c8' },
+  pinguinos: { arch: 'owl', c1: '#334155', c2: '#1e293b', c3: '#0f172a', c4: '#020617', belly: '#ffffff' },
+  erizos: { arch: 'chubby', c1: '#a89078', c2: '#78604a', c3: '#523f2e', c4: '#332519', belly: '#f5e6d3' },
+  nutrias: { arch: 'fox', c1: '#b88863', c2: '#8c5e3c', c3: '#613c22', c4: '#3b2210', belly: '#e8ccb3' },
+  aguilas: { arch: 'owl', c1: '#92400e', c2: '#78350f', c3: '#451a03', c4: '#290f02', belly: '#fef3c7' },
+  pavos_reales: { arch: 'owl', c1: '#2dd4bf', c2: '#0d9488', c3: '#1d4ed8', c4: '#1e3a8a', belly: '#ccfbf1' },
+  alpacas: { arch: 'fluffy', c1: '#fffbeb', c2: '#fde68a', c3: '#d97706', c4: '#92400e', belly: '#ffffff' },
+  flamencos: { arch: 'owl', c1: '#fbcfe8', c2: '#f472b6', c3: '#db2777', c4: '#9d174d', belly: '#fce7f3' }
+};
+
+function dibujarCola(g, ox, oy, pal, bob, f, fast) {
+  const wag = (f % 2 === 1 ? -1 : 0) * (fast ? 2 : 1);
+  const out = '#1f1621';
+  if (['fox', 'redpanda', 'raccoon', 'squirrel', 'wolf'].includes(pal.arch)) {
+    px(g, ox + 3, oy + 14 + bob + wag, 9, 10, out);
+    px(g, ox + 4, oy + 15 + bob + wag, 7, 8, pal.c2);
+    px(g, ox + 4, oy + 15 + bob + wag, 5, 3, pal.c1);
+    px(g, ox + 6, oy + 20 + bob + wag, 5, 3, pal.c3);
+    if (pal.tailTip) px(g, ox + 4, oy + 15 + bob + wag, 3, 4, pal.tailTip);
+    if (pal.arch === 'raccoon' || pal.arch === 'redpanda') {
+      px(g, ox + 5, oy + 17 + bob + wag, 5, 2, pal.c4);
+      px(g, ox + 5, oy + 21 + bob + wag, 5, 2, pal.c4);
+    }
+  } else if (pal.arch !== 'owl' &amp;&amp; pal.arch !== 'turtle') {
+    px(g, ox + 5, oy + 18 + bob + wag, 4, 5, out);
+    px(g, ox + 6, oy + 19 + bob + wag, 2, 3, pal.c3);
+  }
+}
+
+function dibujarBuho32(g, ox, oy, pal, esMacho, bob, headDip, eyesHappy, stepA, stepB, out) {
+  px(g, ox + 11, oy + 25 + Math.max(0, stepA), 3, 3, '#c2410c');
+  px(g, ox + 18, oy + 25 + Math.max(0, stepB), 3, 3, '#c2410c');
+  px(g, ox + 8, oy + 7 + bob + headDip, 16, 19, out);
+  px(g, ox + 9, oy + 8 + bob + headDip, 14, 17, pal.c1);
+  px(g, ox + 9, oy + 14 + bob + headDip, 3, 9, pal.c2);
+  px(g, ox + 9, oy + 18 + bob + headDip, 3, 5, pal.c3);
+  px(g, ox + 20, oy + 14 + bob + headDip, 3, 9, pal.c2);
+  px(g, ox + 20, oy + 18 + bob + headDip, 3, 5, pal.c3);
+  px(g, ox + 15, oy + 13 + bob + headDip, 2, 3, '#ea580c');
+  if (eyesHappy) {
+    px(g, ox + 11, oy + 12 + bob + headDip, 3, 1, out);
+    px(g, ox + 18, oy + 12 + bob + headDip, 3, 1, out);
+  } else {
+    px(g, ox + 11, oy + 11 + bob + headDip, 2, 2, out);
+    px(g, ox + 11, oy + 11 + bob + headDip, 1, 1, '#ffffff');
+    px(g, ox + 19, oy + 11 + bob + headDip, 2, 2, out);
+    px(g, ox + 19, oy + 11 + bob + headDip, 1, 1, '#ffffff');
+  }
+  if (!esMacho) {
+    px(g, ox + 19, oy + 7 + bob + headDip, 3, 3, '#f472b6');
+    px(g, ox + 20, oy + 8 + bob + headDip, 1, 1, '#fef08a');
+  }
+}
+
+function dibujarTortuga32(g, ox, oy, pal, esMacho, bob, headDip, eyesHappy, stepA, stepB, out) {
+  px(g, ox + 8, oy + 23 + Math.max(0, stepA), 4, 4, out);
+  px(g, ox + 9, oy + 23 + Math.max(0, stepA), 2, 3, pal.c2);
+  px(g, ox + 18, oy + 23 + Math.max(0, stepB), 4, 4, out);
+  px(g, ox + 19, oy + 23 + Math.max(0, stepB), 2, 3, pal.c2);
+  const shellMain = esMacho ? pal.c3 : pal.shellF;
+  const shellHi = esMacho ? pal.c2 : '#d97745';
+  px(g, ox + 6, oy + 13 + bob, 16, 11, out);
+  px(g, ox + 7, oy + 14 + bob, 14, 9, shellMain);
+  px(g, ox + 9, oy + 14 + bob, 10, 4, shellHi);
+  px(g, ox + 7, oy + 21 + bob, 14, 2, pal.belly);
+  px(g, ox + 19, oy + 13 + bob + headDip, 9, 8, out);
+  px(g, ox + 20, oy + 14 + bob + headDip, 7, 6, pal.c2);
+  px(g, ox + 21, oy + 14 + bob + headDip, 5, 2, pal.c1);
+  if (eyesHappy) {
+    px(g, ox + 23, oy + 16 + bob + headDip, 3, 1, out);
+  } else {
+    px(g, ox + 24, oy + 15 + bob + headDip, 2, 2, out);
+    px(g, ox + 24, oy + 15 + bob + headDip, 1, 1, '#ffffff');
+  }
+  if (esMacho) px(g, ox + 20, oy + 20 + bob + headDip, 5, 2, '#ef4444');
+  else px(g, ox + 21, oy + 12 + bob + headDip, 3, 3, '#f472b6');
+}
+
+function dibujarMamifero32(g, ox, oy, pal, esMacho, bob, headDip, eyesHappy, stepA, stepB, out) {
+  const legColor = pal.darkLegs || pal.c3;
+  const bodyY = pal.arch === 'giraffe' ? 14 : 15;
+  const bodyH = pal.arch === 'heavy' ? 11 : 10;
+
+  px(g, ox + 9, oy + 23 + Math.max(0, stepA), 5, 5, out);
+  px(g, ox + 10, oy + 23 + Math.max(0, stepA), 3, 4, legColor);
+  px(g, ox + 18, oy + 23 + Math.max(0, stepB), 5, 5, out);
+  px(g, ox + 19, oy + 23 + Math.max(0, stepB), 3, 4, legColor);
+
+  px(g, ox + 8, oy + bodyY + bob, 16, bodyH, out);
+  px(g, ox + 9, oy + bodyY + 1 + bob, 14, bodyH - 2, pal.c2);
+  px(g, ox + 10, oy + bodyY + 1 + bob, 12, 3, pal.c1);
+  px(g, ox + 9, oy + bodyY + bodyH - 3 + bob, 14, 2, pal.c3);
+  px(g, ox + 12, oy + bodyY + 3 + bob, 8, bodyH - 4, pal.belly);
+  if (pal.arch === 'fluffy') {
+    px(g, ox + 9, oy + bodyY + 2 + bob, 2, 2, '#ffffff');
+    px(g, ox + 20, oy + bodyY + 3 + bob, 2, 2, '#ffffff');
+  }
+  if (pal.patch) {
+    px(g, ox + 9, oy + bodyY + 1 + bob, 4, bodyH - 2, pal.patch);
+    px(g, ox + 19, oy + bodyY + 4 + bob, 4, 4, pal.patch);
+  }
+  if (pal.spot) {
+    px(g, ox + 10, oy + bodyY + 3 + bob, 2, 2, pal.spot);
+    px(g, ox + 18, oy + bodyY + 4 + bob, 2, 2, pal.spot);
+  }
+
+  const hy = (pal.arch === 'giraffe' ? 3 : 6) + bob + headDip;
+  const hx = 10;
+
+  if (pal.arch === 'giraffe') {
+    px(g, ox + 13, oy + 11 + bob + headDip, 6, 6, out);
+    px(g, ox + 14, oy + 11 + bob + headDip, 4, 6, pal.c2);
+    px(g, ox + 15, oy + 13 + bob + headDip, 2, 2, pal.spot);
+  }
+  if (pal.arch === 'lion' &amp;&amp; esMacho) {
+    px(g, ox + hx - 2, oy + hy - 2, 17, 15, out);
+    px(g, ox + hx - 1, oy + hy - 1, 15, 13, pal.mane);
+    px(g, ox + hx, oy + hy - 1, 13, 4, pal.maneH);
+  }
+
+  if (pal.arch === 'deer' &amp;&amp; esMacho) {
+    px(g, ox + hx + 1, oy + hy - 4, 2, 4, '#6b3e1b');
+    px(g, ox + hx - 1, oy + hy - 4, 3, 1, '#6b3e1b');
+    px(g, ox + hx + 10, oy + hy - 4, 2, 4, '#6b3e1b');
+    px(g, ox + hx + 11, oy + hy - 4, 3, 1, '#6b3e1b');
+  } else if (pal.trunk) {
+    px(g, ox + hx - 3, oy + hy + 2, 4, 7, out);
+    px(g, ox + hx - 2, oy + hy + 3, 3, 5, pal.c3);
+    px(g, ox + hx + 12, oy + hy + 2, 4, 7, out);
+    px(g, ox + hx + 12, oy + hy + 3, 3, 5, pal.c3);
+  } else {
+    px(g, ox + hx, oy + hy - 3, 4, 4, out);
+    px(g, ox + hx + 1, oy + hy - 2, 2, 3, pal.patch || pal.c2);
+    px(g, ox + hx + 9, oy + hy - 3, 4, 4, out);
+    px(g, ox + hx + 10, oy + hy - 2, 2, 3, pal.patch || pal.c2);
+    if (['fox', 'redpanda', 'wolf'].includes(pal.arch)) {
+      px(g, ox + hx + 1, oy + hy - 2, 2, 2, '#fff7ed');
+      px(g, ox + hx + 10, oy + hy - 2, 2, 2, '#fff7ed');
+    }
+  }
+
+  px(g, ox + hx, oy + hy, 13, 11, out);
+  px(g, ox + hx + 1, oy + hy + 1, 11, 9, pal.face || pal.c2);
+  px(g, ox + hx + 2, oy + hy + 1, 9, 3, pal.face ? '#6e6560' : pal.c1);
+  px(g, ox + hx + 2, oy + hy + 6, 9, 4, pal.belly);
+  px(g, ox + hx + 6, oy + hy + 6, 2, 2, pal.nose || out);
+
+  if (pal.mask) px(g, ox + hx + 2, oy + hy + 4, 9, 3, pal.mask);
+  else if (pal.patch) {
+    px(g, ox + hx + 2, oy + hy + 4, 3, 3, pal.patch);
+    px(g, ox + hx + 8, oy + hy + 4, 3, 3, pal.patch);
+  }
+
+  if (pal.trunk) {
+    px(g, ox + hx + 11, oy + hy + 5, 4, 7, out);
+    px(g, ox + hx + 11, oy + hy + 6, 3, 5, pal.c2);
+    if (esMacho) px(g, ox + hx + 10, oy + hy + 8, 2, 2, '#ffffff');
+  } else if (pal.horn) {
+    px(g, ox + hx + 12, oy + hy + 3, 3, 4, '#e2e8f0');
+    px(g, ox + hx + 13, oy + hy + 2, 2, 2, '#ffffff');
+  }
+
+  if (eyesHappy) {
+    px(g, ox + hx + 3, oy + hy + 5, 2, 1, out);
+    px(g, ox + hx + 9, oy + hy + 5, 2, 1, out);
+    px(g, ox + hx + 2, oy + hy + 7, 2, 1, '#fb7185');
+    px(g, ox + hx + 10, oy + hy + 7, 2, 1, '#fb7185');
+  } else {
+    px(g, ox + hx + 3, oy + hy + 4, 2, 2, out);
+    px(g, ox + hx + 3, oy + hy + 4, 1, 1, '#ffffff');
+    px(g, ox + hx + 9, oy + hy + 4, 2, 2, out);
+    px(g, ox + hx + 9, oy + hy + 4, 1, 1, '#ffffff');
+  }
+
+  if (!esMacho &amp;&amp; pal.arch !== 'lion' &amp;&amp; pal.arch !== 'deer') {
+    px(g, ox + hx + 9, oy + hy - 1, 3, 3, '#f472b6');
+    px(g, ox + hx + 10, oy + hy, 1, 1, '#fef08a');
+  }
+}
+
+export function generarSpriteSheetAnimal(especieId, genero) {
+  const { canvas: c, ctx: g } = crearOffscreen(SPRITE_SIZE * 4, SPRITE_SIZE * 3);
+  const pal = PALETAS_ESPECIES[especieId] || PALETAS_ESPECIES.ovejas;
+  const esMacho = genero === 'M';
+  const out = '#1f1621';
+
+  for (let row = 0; row &lt; 3; row++) {
+    for (let f = 0; f &lt; 4; f++) {
+      const ox = f * SPRITE_SIZE;
+      const oy = row * SPRITE_SIZE;
+      const isWalk = row === 0;
+      const isApproach = row === 1;
+      const isEat = row === 2;
+
+      const bob = isWalk ? (f % 2 === 1 ? -1 : 0) : isApproach ? (f % 2 === 1 ? -2 : 0) : (f === 1 || f === 2 ? 1 : 0);
+      const stepA = (isWalk || isApproach) ? (f === 1 ? -2 : (f === 3 ? 1 : 0)) : 0;
+      const stepB = (isWalk || isApproach) ? (f === 3 ? -2 : (f === 1 ? 1 : 0)) : 0;
+      const headDip = isEat ? (f === 1 ? 3 : (f === 2 ? 2 : 1)) : (isApproach &amp;&amp; f % 2 === 1 ? -1 : 0);
+      const eyesHappy = isEat &amp;&amp; (f === 2 || f === 3);
+
+      sombraOval(g, ox + 16, oy + 28, 9, 2.5);
+      dibujarCola(g, ox, oy, pal, bob, f, isApproach);
+
+      if (pal.arch === 'owl') dibujarBuho32(g, ox, oy, pal, esMacho, bob, headDip, eyesHappy, stepA, stepB, out);
+      else if (pal.arch === 'turtle') dibujarTortuga32(g, ox, oy, pal, esMacho, bob, headDip, eyesHappy, stepA, stepB, out);
+      else dibujarMamifero32(g, ox, oy, pal, esMacho, bob, headDip, eyesHappy, stepA, stepB, out);
+
+      if (isEat &amp;&amp; (f === 1 || f === 2)) {
+        px(g, ox + 22, oy + 24 + (f % 2), 2, 2, '#fde047');
+        px(g, ox + 25, oy + 22, 2, 2, '#4ade80');
+      }
+    }
+  }
+  return c;
+}
+
+const MAPA_ESTADO_ACCION = {
+  walk: 'caminar',
+  pause: 'idle',
+  approach: 'caminar',
+  approach_water: 'caminar',
+  eat: 'comer',
+  drink: 'beber',
+  play: 'jugar',
+  sleep: 'dormir',
+  pet: 'acariciar'
+};
+
+function dibujarRecortePNG(ctx, img, col, row, cols, rows, dx, dy, cfg, flip) {
+  const fw = img.width / cols;
+  const fh = img.height / rows;
+  const escala = cfg.escala || 1.6;
+  const offsetY = cfg.offsetY || 0;
+  const drawW = Math.round(32 * escala);
+  const drawH = Math.round((fh / fw) * drawW);
+  const usarSuavizado = cfg.suavizado !== undefined ? cfg.suavizado : fw &gt; 96;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = usarSuavizado;
+  if (usarSuavizado) ctx.imageSmoothingQuality = 'high';
+  ctx.translate(dx, dy + offsetY);
+  if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(img, col * fw, row * fh, fw, fh, -drawW / 2, -drawH + 22, drawW, drawH);
+  ctx.restore();
+}
+
+function resolverEntradaAccion(cfg, genero, accion) {
+  const setGenero = cfg[genero];
+  const setMacho = cfg.M;
+  const url = (setGenero &amp;&amp; typeof setGenero === 'object' ? setGenero[accion] : null)
+    || (setMacho &amp;&amp; typeof setMacho === 'object' ? setMacho[accion] : null);
+  if (!url) return null;
+  const entrada = cargarImagenCache(url);
+  return entrada?.lista &amp;&amp; !entrada.error ? entrada : null;
+}
+
+export function dibujarSpriteAnimal(ctx, inst, especie, spritesProcedurales) {
+  const dx = Math.round(inst.x);
+  const dy = Math.round(inst.y);
+  const cfg = especie?.sprites;
+  const flip = cfg?.flipX !== false &amp;&amp; inst.facingLeft;
+
+  if (cfg) {
+    const setGenero = cfg[inst.genero] || cfg.M;
+
+    if (typeof setGenero === 'string') {
+      const entrada = cargarImagenCache(setGenero);
+      if (entrada?.lista &amp;&amp; !entrada.error) {
+        const row = (inst.state === 'approach' || inst.state === 'approach_water' || inst.state === 'play')
+          ? 1
+          : (inst.state === 'eat' || inst.state === 'drink' || inst.state === 'pet' ? 2 : 0);
+        const col = inst.state === 'pause' || inst.state === 'sleep' ? 0 : (inst.frame % 4);
+        dibujarRecortePNG(ctx, entrada.img, col, row, 4, 3, dx, dy, cfg, flip);
+        return { usoPNG: true, tieneAccion: false };
+      }
+    } else if (setGenero &amp;&amp; typeof setGenero === 'object') {
+      const cols = cfg.cols || 4;
+      const rows = cfg.rows || 2;
+      const accion = MAPA_ESTADO_ACCION[inst.state] || 'caminar';
+
+      // 1) Intenta la acción exacta (ej. dormir, comer, acariciar, jugar, beber, idle)
+      const entradaExacta = resolverEntradaAccion(cfg, inst.genero, accion);
+      if (entradaExacta) {
+        const fIdx = inst.frame % (cols * rows);
+        dibujarRecortePNG(ctx, entradaExacta.img, fIdx % cols, Math.floor(fIdx / cols), cols, rows, dx, dy, cfg, flip);
+        return { usoPNG: true, tieneAccion: true };
+      }
+
+      // 2) Si falta una acción opcional (ej. idle o beber), usa su propio `caminar` PNG en vez del procedural
+      const entradaCaminar = resolverEntradaAccion(cfg, inst.genero, 'caminar');
+      if (entradaCaminar) {
+        const quieto = inst.state === 'pause' || inst.state === 'sleep' || inst.state === 'drink';
+        const fIdx = quieto ? 0 : (inst.frame % (cols * rows));
+        dibujarRecortePNG(ctx, entradaCaminar.img, fIdx % cols, Math.floor(fIdx / cols), cols, rows, dx, dy, cfg, flip);
+        return { usoPNG: true, tieneAccion: false };
+      }
+
+      // 3) Respaldo opcional si se usa hoja base_3x4
+      const entradaBase = resolverEntradaAccion(cfg, inst.genero, 'base_3x4');
+      if (entradaBase) {
+        const row = (inst.state === 'approach' || inst.state === 'approach_water' || inst.state === 'play')
+          ? 1
+          : (inst.state === 'eat' || inst.state === 'drink' || inst.state === 'pet' ? 2 : 0);
+        const col = inst.state === 'pause' || inst.state === 'sleep' ? 0 : (inst.frame % 4);
+        dibujarRecortePNG(ctx, entradaBase.img, col, row, 4, 3, dx, dy, cfg, flip);
+        return { usoPNG: true, tieneAccion: false };
+      }
+    }
+  }
+
+  // 4) Respaldo procedural 16-bit para animales sin PNG aún
+  const sheet = spritesProcedurales[inst.especieId]?.[inst.genero];
+  if (!sheet) return { usoPNG: false, tieneAccion: false };
+  const row = (inst.state === 'approach' || inst.state === 'approach_water' || inst.state === 'play')
+    ? 1
+    : (inst.state === 'eat' || inst.state === 'drink' || inst.state === 'pet' ? 2 : 0);
+  const frame = inst.state === 'sleep' || inst.state === 'pause' ? 0 : (inst.frame % 4);
+  const drawSize = 52;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(dx, dy);
+  if (inst.facingLeft) ctx.scale(-1, 1);
+  ctx.drawImage(sheet, frame * SPRITE_SIZE, row * SPRITE_SIZE, SPRITE_SIZE, SPRITE_SIZE, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+  ctx.restore();
+  return { usoPNG: false, tieneAccion: false };
+}
+</file>
+    <file path="src/juego/sprites/cacheAssets.js">import {
+  LISTA_ANIMALES, FONDOS_PISOS_PNG, SPRITES_NOE,
+  SPRITES_LUPISLUPIS, SPRITES_FAMILIA
+} from '../../utilidades/animalitos';
+
+const cacheImagenes = new Map();
+
+export function cargarImagenCache(url) {
+  if (!url) return null;
+  if (cacheImagenes.has(url)) return cacheImagenes.get(url);
+
+  const entrada = { img: new Image(), lista: false, error: false };
+  entrada.img.onload = () =&gt; { entrada.lista = true; };
+  entrada.img.onerror = () =&gt; {
+    entrada.error = true;
+    console.warn('[Arca] No se pudo cargar el sprite:', url);
+  };
+  entrada.img.src = url;
+  cacheImagenes.set(url, entrada);
+  return entrada;
+}
+
+export function precargarAssetsPNG() {
+  Object.values(FONDOS_PISOS_PNG).forEach((url) =&gt; { if (url) cargarImagenCache(url); });
+  if (SPRITES_NOE?.acciones) {
+    Object.values(SPRITES_NOE.acciones).forEach((url) =&gt; { if (url) cargarImagenCache(url); });
+  }
+  if (SPRITES_LUPISLUPIS?.acciones) {
+    Object.values(SPRITES_LUPISLUPIS.acciones).forEach((url) =&gt; { if (url) cargarImagenCache(url); });
+  }
+  Object.values(SPRITES_FAMILIA || {}).forEach((famCfg) =&gt; {
+    if (famCfg?.acciones) {
+      Object.values(famCfg.acciones).forEach((url) =&gt; { if (url) cargarImagenCache(url); });
+    }
+  });
+  LISTA_ANIMALES.forEach((esp) =&gt; {
+    const cfg = esp.sprites;
+    if (!cfg) return;
+    ['M', 'F'].forEach((g) =&gt; {
+      const val = cfg[g];
+      if (typeof val === 'string') cargarImagenCache(val);
+      else if (val &amp;&amp; typeof val === 'object') {
+        Object.values(val).forEach((u) =&gt; { if (u) cargarImagenCache(u); });
+      }
+    });
+  });
+}
+
+export function obtenerFondoPNGPiso(numPiso) {
+  const url = FONDOS_PISOS_PNG[numPiso];
+  if (!url) return null;
+  const entrada = cargarImagenCache(url);
+  return entrada?.lista &amp;&amp; !entrada.error ? entrada.img : null;
+}</file>
+    <file path="src/juego/sprites/canvas.js">export function crearOffscreen(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  return { canvas: c, ctx: g };
+}
+
+export function px(g, x, y, w, h, color) {
+  g.fillStyle = color;
+  g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+
+export function sombraOval(g, cx, cy, rx, ry) {
+  g.fillStyle = 'rgba(22, 12, 18, 0.38)';
+  g.beginPath();
+  g.ellipse(Math.round(cx), Math.round(cy), rx, ry, 0, 0, Math.PI * 2);
+  g.fill();
+}
+</file>
+    <file path="src/juego/sprites/lupislupis.js">// src/juego/sprites/lupislupis.js
+import { SPRITES_LUPISLUPIS } from '../../utilidades/animalitos';
+import { cargarImagenCache } from './cacheAssets';
+import { px, sombraOval } from './canvas';
+
+function dibujarLupislupisProcedural(ctx, lupis, tiempo) {
+  const mov = lupis.ruta.length &gt; 0;
+  const salto = mov
+    ? Math.abs(Math.sin(tiempo * 11)) * -6
+    : (lupis.estado === 'acariciando' ? Math.abs(Math.sin(tiempo * 14)) * -5 : 0);
+  const ondaBufanda = Math.sin(tiempo * (mov ? 14 : 4)) &gt; 0 ? 1 : 0;
+  const cx = Math.round(lupis.x + 12);
+  const cy = Math.round(lupis.y + 18);
+
+  sombraOval(ctx, cx, cy + 10, mov ? 8 : 9, 3);
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(cx, Math.round(cy + salto));
+  if (lupis.facingLeft) ctx.scale(-1, 1);
+
+  const out = '#1f1621';
+  px(ctx, -10, 1, 5, 5, out);
+  px(ctx, -9, 2, 3, 3, '#ffffff');
+  px(ctx, -6, 6, 4, 4, out);
+  px(ctx, -5, 7, 2, 2, '#f1f5f9');
+  px(ctx, 2, 6, 4, 4, out);
+  px(ctx, 3, 7, 2, 2, '#f1f5f9');
+  px(ctx, -8, -3, 15, 11, out);
+  px(ctx, -7, -2, 13, 9, '#fffaf0');
+  px(ctx, -5, 0, 9, 5, '#ffffff');
+  px(ctx, -4, -19, 4, 9, out);
+  px(ctx, -3, -18, 2, 7, '#fffaf0');
+  px(ctx, -3, -16, 1, 4, '#fda4af');
+  px(ctx, 2, -19, 4, 9, out);
+  px(ctx, 3, -18, 2, 7, '#fffaf0');
+  px(ctx, 3, -16, 1, 4, '#fda4af');
+  px(ctx, -6, -11, 13, 10, out);
+  px(ctx, -5, -10, 11, 8, '#fffaf0');
+  px(ctx, -3, -9, 8, 3, '#ffffff');
+  if (lupis.estado === 'acariciando') {
+    px(ctx, 1, -6, 3, 1, out);
+    px(ctx, 4, -4, 2, 1, '#fb7185');
+  } else {
+    px(ctx, 2, -7, 2, 2, out);
+    px(ctx, 2, -7, 1, 1, '#ffffff');
+  }
+  px(ctx, 5, -5, 2, 2, '#f472b6');
+
+  px(ctx, -6, -3, 13, 4, '#7f1d1d');
+  px(ctx, -5, -2, 11, 2, '#ef4444');
+  px(ctx, -3, -2, 2, 2, '#fca5a5');
+  px(ctx, 2, -2, 2, 2, '#fca5a5');
+  px(ctx, -11, -1 + ondaBufanda, 6, 4, '#7f1d1d');
+  px(ctx, -10, 0 + ondaBufanda, 5, 2, '#dc2626');
+  px(ctx, -11, 0 + ondaBufanda, 2, 2, '#ef4444');
+
+  ctx.restore();
+
+  ctx.fillStyle = '#fecdd3';
+  ctx.font = 'bold 9px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('Lupislupis', cx, Math.round(cy + salto) - 23);
+
+  if (lupis.estado === 'acariciando') {
+    ctx.fillStyle = '#fb7185';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText('♥', cx, Math.round(cy + salto) - 33);
+  } else if (lupis.estado === 'durmiendo') {
+    ctx.fillStyle = '#bae6fd';
+    ctx.font = 'bold 10px monospace';
+    ctx.fillText('zZ', cx + 10, Math.round(cy) - 18);
+  }
+}
+
+export function dibujarLupislupis(ctx, lupis, tiempo) {
+  const acciones = SPRITES_LUPISLUPIS?.acciones;
+  if (acciones) {
+    const cols = SPRITES_LUPISLUPIS.cols || 4;
+    const rows = SPRITES_LUPISLUPIS.rows || 2;
+    const total = cols * rows;
+
+    let clave = lupis.estado || 'orejas';
+    if (lupis.ruta.length &gt; 0) {
+      clave = lupis.moviendoArriba ? 'caminarEspalda' : 'caminar';
+    }
+
+    const entrada = cargarImagenCache(acciones[clave]) || cargarImagenCache(acciones.caminar);
+    if (entrada?.lista &amp;&amp; !entrada.error) {
+      const fw = entrada.img.width / cols;
+      const fh = entrada.img.height / rows;
+      const drawW = Math.round(32 * (SPRITES_LUPISLUPIS.escala || 1.45));
+      const drawH = Math.round((fh / fw) * drawW);
+      const usarSuavizado = SPRITES_LUPISLUPIS.suavizado !== undefined ? SPRITES_LUPISLUPIS.suavizado : fw &gt; 96;
+      const frameIdx = (lupis.frame || 0) % total;
+      const dx = Math.round(lupis.x + 12);
+      const dy = Math.round(lupis.y + 30 + (SPRITES_LUPISLUPIS.offsetY || 6));
+
+      // No espejear al dormir para conservar legibles las letras "zZ"
+      const flip = clave !== 'durmiendo' &amp;&amp; lupis.facingLeft;
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = usarSuavizado;
+      if (usarSuavizado) ctx.imageSmoothingQuality = 'high';
+      ctx.translate(dx, dy);
+      if (flip) ctx.scale(-1, 1);
+      ctx.drawImage(
+        entrada.img,
+        (frameIdx % cols) * fw,
+        Math.floor(frameIdx / cols) * fh,
+        fw,
+        fh,
+        -drawW / 2,
+        -drawH,
+        drawW,
+        drawH
+      );
+      ctx.restore();
+
+      ctx.fillStyle = '#fecdd3';
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('Lupislupis', dx, dy - drawH - 2);
+      return;
+    }
+  }
+
+  dibujarLupislupisProcedural(ctx, lupis, tiempo);
+}</file>
+    <file path="src/juego/sprites/personajes.js">import { SPRITES_NOE, SPRITES_FAMILIA } from '../../utilidades/animalitos';
+import { cargarImagenCache } from './cacheAssets';
+import { crearOffscreen, px, sombraOval } from './canvas';
+
+export { dibujarLupislupis } from './lupislupis';
+
+export function generarSpriteNoe() {
+  const fw = 24;
+  const fh = 32;
+  const { canvas: c, ctx: g } = crearOffscreen(fw * 4, fh * 4);
+  for (let dir = 0; dir &lt; 4; dir++) {
+    for (let f = 0; f &lt; 4; f++) {
+      const ox = f * fw;
+      const oy = dir * fh;
+      const bob = (f === 1 || f === 3) ? -1 : 0;
+      const stepL = f === 1 ? -2 : (f === 3 ? 1 : 0);
+      const stepR = f === 3 ? -2 : (f === 1 ? 1 : 0);
+      sombraOval(g, ox + 12, oy + 29, 7, 2.5);
+      px(g, ox + 7, oy + 26 + Math.max(0, stepL), 4, 3, '#26140a');
+      px(g, ox + 13, oy + 26 + Math.max(0, stepR), 4, 3, '#26140a');
+      px(g, ox + 5, oy + 14 + bob, 14, 13, '#21120a');
+      px(g, ox + 6, oy + 15 + bob, 12, 11, '#9c5a32');
+      px(g, ox + 6, oy + 20 + bob, 12, 2, '#e2be78');
+      px(g, ox + 5, oy + 14 + bob, 14, 5, '#1e3a5f');
+      px(g, ox + 6, oy + 3 + bob, 12, 12, '#21120a');
+      px(g, ox + 7, oy + 4 + bob, 10, 10, '#f2c29b');
+      px(g, ox + 5, oy + 3 + bob, 14, 4, '#e2e8f0');
+      if (dir === 0) {
+        px(g, ox + 8, oy + 8 + bob, 2, 3, '#1a1412');
+        px(g, ox + 14, oy + 8 + bob, 2, 3, '#1a1412');
+        px(g, ox + 7, oy + 11 + bob, 10, 5, '#f8fafc');
+        px(g, ox + 19, oy + 10 + bob, 3, 18, '#21120a');
+        px(g, ox + 20, oy + 10 + bob, 1, 17, '#8c562c');
+      } else if (dir === 1) {
+        px(g, ox + 6, oy + 4 + bob, 12, 9, '#cbd5e1');
+      } else if (dir === 2) {
+        px(g, ox + 8, oy + 8 + bob, 2, 3, '#1a1412');
+        px(g, ox + 6, oy + 11 + bob, 7, 5, '#f1f5f9');
+      } else {
+        px(g, ox + 14, oy + 8 + bob, 2, 3, '#1a1412');
+        px(g, ox + 11, oy + 11 + bob, 7, 5, '#f1f5f9');
+      }
+    }
+  }
+  return c;
+}
+
+export function dibujarSpriteNoe(ctx, noah, estado, spriteProceduralNoe) {
+  const acciones = SPRITES_NOE?.acciones;
+  if (acciones) {
+    const cols = SPRITES_NOE.cols || 4;
+    const rows = SPRITES_NOE.rows || 2;
+    const total = cols * rows;
+
+    let accionClave = null;
+    let frameIdx = 0;
+    let permitirFlip = true;
+    let llevaSpriteCarga = false;
+
+    if (noah.accion &amp;&amp; acciones[noah.accion]) {
+      accionClave = noah.accion;
+      frameIdx = noah.accionFrame % total;
+      permitirFlip = !['dormir', 'saludar', 'comiendo'].includes(noah.accion);
+    } else if (noah.carrying === 'hay' &amp;&amp; acciones.heno) {
+      accionClave = 'heno';
+      frameIdx = noah.moving ? (noah.frame % total) : 0;
+      llevaSpriteCarga = true;
+    } else if (noah.carrying === 'water' &amp;&amp; acciones.balde) {
+      accionClave = 'balde';
+      frameIdx = noah.moving ? (noah.frame % total) : 0;
+      llevaSpriteCarga = true;
+    } else if (noah.dir === 1 &amp;&amp; acciones.espalda) {
+      accionClave = 'espalda';
+      frameIdx = noah.moving ? (noah.frame % total) : 0;
+      permitirFlip = false;
+    } else if (noah.moving &amp;&amp; acciones.caminar) {
+      accionClave = 'caminar';
+      frameIdx = noah.frame % total;
+    } else if (acciones.saludar) {
+      accionClave = 'saludar';
+      frameIdx = 0;
+      permitirFlip = false;
+    } else if (acciones.caminar) {
+      accionClave = 'caminar';
+      frameIdx = 0;
+    }
+
+    const entrada = cargarImagenCache(accionClave ? acciones[accionClave] : null);
+    if (entrada?.lista &amp;&amp; !entrada.error) {
+      const fw = entrada.img.width / cols;
+      const fh = entrada.img.height / rows;
+      const drawW = Math.round(32 * (SPRITES_NOE.escala || 1.9));
+      const drawH = Math.round((fh / fw) * drawW);
+      const usarSuavizado = SPRITES_NOE.suavizado !== undefined ? SPRITES_NOE.suavizado : fw &gt; 96;
+      const dx = Math.round(noah.x + noah.w / 2);
+      const dy = Math.round(noah.y + noah.h + (SPRITES_NOE.offsetY || 6));
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = usarSuavizado;
+      if (usarSuavizado) ctx.imageSmoothingQuality = 'high';
+      ctx.translate(dx, dy);
+      if (permitirFlip &amp;&amp; noah.facingLeft) ctx.scale(-1, 1);
+      ctx.drawImage(
+        entrada.img,
+        (frameIdx % cols) * fw,
+        Math.floor(frameIdx / cols) * fh,
+        fw,
+        fh,
+        -drawW / 2,
+        -drawH,
+        drawW,
+        drawH
+      );
+      ctx.restore();
+      return { usoPNG: true, tieneAccion: Boolean(noah.accion), llevaSpriteCarga };
+    }
+  }
+
+  ctx.drawImage(
+    spriteProceduralNoe,
+    (noah.frame % 4) * 24,
+    noah.dir * 32,
+    24,
+    32,
+    Math.round(noah.x),
+    Math.round(noah.y - 2),
+    24,
+    32
+  );
+  return { usoPNG: false, tieneAccion: false, llevaSpriteCarga: false };
+}
+
+export function dibujarFamiliar(ctx, npc, tiempo) {
+  const cfg = SPRITES_FAMILIA?.[npc.id];
+  if (cfg?.acciones) {
+    const cols = cfg.cols || 4;
+    const rows = cfg.rows || 2;
+    const total = cols * rows;
+    const acciones = cfg.acciones;
+
+    let clave;
+    let frameIdx;
+    let permitirFlip = true;
+
+    if (npc.ruta.length &gt; 0) {
+      if (npc.carrying === 'hay' &amp;&amp; acciones.heno) clave = 'heno';
+      else if (npc.carrying === 'water' &amp;&amp; acciones.balde) clave = 'balde';
+      else if (npc.moviendoArriba &amp;&amp; acciones.espalda) { clave = 'espalda'; permitirFlip = false; }
+      else clave = 'caminar';
+      frameIdx = (npc.frame || 0) % total;
+    } else if (npc.accion &amp;&amp; acciones[npc.accion]) {
+      clave = npc.accion;
+      frameIdx = (npc.frame || 0) % total;
+      permitirFlip = !['dormir', 'saludar', 'comiendo'].includes(clave);
+    } else {
+      clave = acciones.saludar ? 'saludar' : 'caminar';
+      frameIdx = 0;
+      permitirFlip = false;
+    }
+
+    const entrada = cargarImagenCache(acciones[clave]) || cargarImagenCache(acciones.caminar);
+    if (entrada?.lista &amp;&amp; !entrada.error) {
+      const fw = entrada.img.width / cols;
+      const fh = entrada.img.height / rows;
+      const drawW = Math.round(32 * (cfg.escala || 1.85));
+      const drawH = Math.round((fh / fw) * drawW);
+      const usarSuavizado = cfg.suavizado !== undefined ? cfg.suavizado : fw &gt; 96;
+      const dx = Math.round(npc.x + 12);
+      const dy = Math.round(npc.y + 30 + (cfg.offsetY || 6));
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = usarSuavizado;
+      if (usarSuavizado) ctx.imageSmoothingQuality = 'high';
+      ctx.translate(dx, dy);
+      if (permitirFlip &amp;&amp; npc.facingLeft) ctx.scale(-1, 1);
+      ctx.drawImage(
+        entrada.img,
+        (frameIdx % cols) * fw,
+        Math.floor(frameIdx / cols) * fh,
+        fw,
+        fh,
+        -drawW / 2,
+        -drawH,
+        drawW,
+        drawH
+      );
+      ctx.restore();
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(npc.nombre, dx, dy - drawH - 2);
+      return;
+    }
+  }
+
+  const mov = npc.ruta.length &gt; 0;
+  const bob = mov
+    ? (Math.sin(tiempo * 12 + npc.bobFase) &gt; 0 ? -2 : 0)
+    : (Math.sin(tiempo * 2.5 + npc.bobFase) &gt; 0.6 ? -1 : 0);
+  const x = Math.round(npc.x);
+  const y = Math.round(npc.y);
+  sombraOval(ctx, x + 12, y + 29, 7, 2.5);
+  px(ctx, x + 5, y + 14 + bob, 14, 13, '#1f1621');
+  px(ctx, x + 6, y + 15 + bob, 12, 11, npc.tunica);
+  px(ctx, x + 6, y + 15 + bob, 12, 4, npc.manto);
+  px(ctx, x + 6, y + 3 + bob, 12, 12, '#1f1621');
+  px(ctx, x + 7, y + 4 + bob, 10, 10, '#f2c29b');
+  px(ctx, x + 5, y + 3 + bob, 14, 4, npc.cabello);
+  px(ctx, x + 8, y + 8 + bob, 2, 2, '#1f1621');
+  px(ctx, x + 14, y + 8 + bob, 2, 2, '#1f1621');
+  ctx.fillStyle = '#fef3c7';
+  ctx.font = 'bold 9px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(npc.nombre, x + 12, y - 4);
+}
+</file>
+    <file path="src/juego/sprites/pisos.js">import { LISTA_ANIMALES } from '../../utilidades/animalitos';
+import { WORLD_W, WORLD_H, ESCALERAS_POR_PISO, HABITACIONES_PISO_3, obtenerCorralAnimal } from '../mapaArca';
+import { crearOffscreen, px } from './canvas';
+
+export function preRenderizarPiso(numPiso) {
+  const { canvas: c, ctx: g } = crearOffscreen(WORLD_W, WORLD_H);
+  const paletasPiso = {
+    1: ['#6e482c', '#664127', '#754e30', '#613d24'],
+    2: ['#805636', '#784f31', '#875c3a', '#704a2e'],
+    3: ['#946843', '#8a603c', '#9c6f49', '#825937']
+  };
+  const tonos = paletasPiso[numPiso];
+
+  for (let y = 72; y &lt; WORLD_H - 28; y += 16) {
+    const fila = Math.floor(y / 16);
+    const offset = (fila % 2) * 48;
+    for (let x = 28 - offset; x &lt; WORLD_W - 28; x += 96) {
+      const hash = Math.abs((fila * 37 + x * 13) % tonos.length);
+      px(g, x, y, 96, 16, tonos[hash]);
+      px(g, x + 8, y + 4, 42, 1, 'rgba(35,16,6,0.18)');
+      px(g, x, y, 96, 1, '#422714');
+      px(g, x, y, 1, 16, '#422714');
+      px(g, x + 3, y + 3, 2, 2, '#331d0e');
+    }
+  }
+
+  const colorCamino = numPiso === 3 ? '#b3855b' : (numPiso === 2 ? '#9c7049' : '#8a5f3c');
+  px(g, 64, 124, WORLD_W - 128, 52, colorCamino);
+  px(g, 64, 394, WORLD_W - 128, 72, colorCamino);
+  px(g, 64, 688, WORLD_W - 128, 52, colorCamino);
+  if (numPiso !== 3) {
+    px(g, 896, 124, 88, 616, colorCamino);
+  } else {
+    px(g, 1110, 124, 126, 616, colorCamino);
+  }
+
+  ESCALERAS_POR_PISO[numPiso].forEach((esc) =&gt; {
+    px(g, esc.x - 8, esc.y + esc.h + 2, esc.w + 16, 20, '#7f1d1d');
+    px(g, esc.x - 4, esc.y + esc.h + 5, esc.w + 8, 14, '#b91c1c');
+    px(g, esc.x, esc.y + esc.h + 7, esc.w, 10, '#f59e0b');
+  });
+
+  px(g, 0, 0, WORLD_W, 74, '#362012');
+  px(g, 0, 68, WORLD_W, 6, '#1f1108');
+  for (let x = 36; x &lt; WORLD_W; x += 112) {
+    px(g, x, 0, 16, 72, '#211209');
+    px(g, x + 2, 0, 12, 70, '#57351d');
+  }
+  px(g, 0, 0, 36, WORLD_H, '#2b190d');
+  px(g, WORLD_W - 36, 0, 36, WORLD_H, '#2b190d');
+  px(g, 0, WORLD_H - 28, WORLD_W, 28, '#211209');
+
+  const tragaluces = numPiso === 3 ? [1380, 1690] : [190, 470, 760, 1120, 1410, 1700];
+  tragaluces.forEach((tx) =&gt; {
+    px(g, tx - 24, 14, 48, 26, '#1f1108');
+    px(g, tx - 18, 18, 36, 18, '#38bdf8');
+    px(g, tx - 18, 18, 36, 6, '#e0f2fe');
+  });
+
+  LISTA_ANIMALES.filter((a) =&gt; a.piso === numPiso).forEach((a) =&gt; {
+    const r = obtenerCorralAnimal(a);
+    px(g, r.x + 5, r.y + 5, r.w - 10, r.h - 10, '#a67f41');
+    px(g, r.x + 10, r.y + 10, r.w - 20, r.h - 20, '#b8904d');
+    for (let i = 0; i &lt; 34; i++) {
+      const bx = r.x + 14 + ((i * 43) % (r.w - 32));
+      const by = r.y + 14 + ((i * 29) % (r.h - 28));
+      px(g, bx, by, 8, 2, i % 2 === 0 ? '#e6c46a' : '#8f692e');
+    }
+  });
+
+  if (numPiso === 3) {
+    HABITACIONES_PISO_3.forEach((hab) =&gt; {
+      px(g, hab.x + 10, hab.y + 10, hab.w - 20, hab.h - 20, '#a87c52');
+      px(g, hab.x + 42, hab.y + 62, hab.w - 84, hab.h - 104, hab.alfombra);
+      px(g, hab.x + 48, hab.y + 68, hab.w - 96, hab.h - 116, hab.bordeManta);
+      px(g, hab.x + 52, hab.y + 72, hab.w - 104, hab.h - 124, hab.alfombra);
+    });
+    px(g, 416, 286, 320, 200, '#78350f');
+    px(g, 424, 294, 304, 184, '#b45309');
+    px(g, 432, 302, 288, 168, '#92400e');
+    px(g, 490, 546, 172, 100, '#1e3a5f');
+    px(g, 496, 552, 160, 88, '#d49a35');
+    px(g, 500, 556, 152, 80, '#1e3a5f');
+  }
+  return c;
+}
+</file>
+    <file path="src/juego/sprites/props.js">import { crearOffscreen, px, sombraOval } from './canvas';
+import { cargarImagenCache } from './cacheAssets';
+
+export function generarPropsSprites() {
+  const S = {};
+  {
+    const { canvas: c, ctx: g } = crearOffscreen(28, 24);
+    sombraOval(g, 14, 21, 13, 3);
+    px(g, 2, 4, 24, 17, '#261408');
+    px(g, 3, 5, 22, 7, '#f8d86b');
+    px(g, 3, 12, 22, 8, '#d49a35');
+    px(g, 3, 17, 22, 3, '#b0721d');
+    for (let i = 4; i &lt; 24; i += 3) px(g, i, 6, 2, 1, '#fff4b8');
+    px(g, 8, 5, 2, 15, '#6b3e1b');
+    px(g, 18, 5, 2, 15, '#6b3e1b');
+    S.hay_bale = { canvas: c, w: 28, h: 24, colH: 10 };
+  }
+  {
+    const { canvas: c, ctx: g } = crearOffscreen(36, 32);
+    sombraOval(g, 18, 28, 16, 4);
+    g.drawImage(S.hay_bale.canvas, 4, 8);
+    g.drawImage(S.hay_bale.canvas, 8, 0);
+    S.hay_station = { canvas: c, w: 36, h: 32, colH: 14 };
+  }
+  {
+    const { canvas: c, ctx: g } = crearOffscreen(20, 26);
+    sombraOval(g, 10, 23, 8, 3);
+    px(g, 6, 2, 8, 4, '#29120a'); px(g, 2, 9, 16, 10, '#29120a'); px(g, 4, 19, 12, 4, '#29120a');
+    px(g, 7, 3, 6, 2, '#cf7046'); px(g, 3, 10, 14, 8, '#c96b42'); px(g, 5, 18, 10, 4, '#9c4524');
+    px(g, 4, 10, 3, 7, '#e6936a'); px(g, 3, 13, 14, 2, '#f2c97d');
+    S.jar_large = { canvas: c, w: 20, h: 26, colH: 10 };
+  }
+  {
+    const { canvas: c, ctx: g } = crearOffscreen(16, 20);
+    sombraOval(g, 8, 17, 6, 2.5);
+    px(g, 5, 3, 6, 3, '#29120a'); px(g, 3, 6, 10, 9, '#29120a');
+    px(g, 6, 4, 4, 2, '#cf744a'); px(g, 4, 7, 8, 7, '#b85a35'); px(g, 5, 7, 2, 5, '#e6936a');
+    S.jar_small = { canvas: c, w: 16, h: 20, colH: 8 };
+  }
+  {
+    const { canvas: c, ctx: g } = crearOffscreen(22, 28);
+    sombraOval(g, 11, 25, 10, 3);
+    px(g, 3, 2, 16, 23, '#21120a'); px(g, 4, 3, 14, 4, '#a66d42');
+    px(g, 3, 7, 16, 16, '#7d4a26'); px(g, 4, 7, 4, 16, '#995e33');
+    px(g, 2, 9, 18, 2, '#475569'); px(g, 2, 18, 18, 2, '#475569');
+    S.barrel = { canvas: c, w: 22, h: 28, colH: 12 };
+  }
+  {
+    const { canvas: c, ctx: g } = crearOffscreen(28, 30);
+    sombraOval(g, 14, 27, 13, 3);
+    px(g, 2, 11, 24, 16, '#24140a'); px(g, 3, 12, 22, 14, '#9c6638'); px(g, 5, 14, 18, 10, '#7d4d25');
+    px(g, 7, 2, 14, 11, '#24140a'); px(g, 8, 3, 12, 4, '#c78c54'); px(g, 8, 7, 12, 5, '#9c6638');
+    S.crates = { canvas: c, w: 28, h: 30, colH: 12 };
+  }
+  {
+    const { canvas: c, ctx: g } = crearOffscreen(22, 24);
+    sombraOval(g, 11, 21, 9, 3);
+    px(g, 3, 6, 16, 15, '#291b10'); px(g, 4, 7, 14, 13, '#cbb082'); px(g, 6, 5, 10, 3, '#eab308');
+    S.sack = { canvas: c, w: 22, h: 24, colH: 10 };
+  }
+  {
+    const { canvas: c, ctx: g } = crearOffscreen(18, 20);
+    sombraOval(g, 9, 17, 7, 2.5);
+    px(g, 3, 6, 12, 11, '#21120a'); px(g, 4, 7, 10, 9, '#8c562c');
+    px(g, 5, 6, 8, 2, '#38bdf8'); px(g, 5, 2, 8, 1, '#94a3b8');
+    S.bucket = { canvas: c, w: 18, h: 20, colH: 8 };
+  }
+  {
+    const { canvas: c, ctx: g } = crearOffscreen(24, 20);
+    sombraOval(g, 12, 17, 11, 3);
+    px(g, 2, 8, 20, 9, '#24140a'); px(g, 3, 9, 18, 7, '#9c6638');
+    px(g, 4, 5, 5, 4, '#ef4444'); px(g, 10, 4, 5, 5, '#22c55e'); px(g, 16, 6, 4, 3, '#f97316');
+    S.food_bundle = { canvas: c, w: 24, h: 20, colH: 9 };
+  }
+  S.trough_frames = [0, 1].map((f) =&gt; {
+    const { canvas: c, ctx: g } = crearOffscreen(34, 20);
+    sombraOval(g, 17, 17, 16, 3);
+    px(g, 1, 3, 32, 14, '#21120a'); px(g, 2, 4, 30, 12, '#82502a');
+    px(g, 4, 5, 26, 7, '#0284c7'); px(g, 4, 5, 26, 3, '#38bdf8');
+    px(g, 6 + f * 4, 6, 6, 1, '#e0f2fe');
+    return c;
+  });
+  S.water_station_frames = [0, 1].map((f) =&gt; {
+    const { canvas: c, ctx: g } = crearOffscreen(42, 28);
+    g.drawImage(S.trough_frames[f], 0, 6);
+    g.drawImage(S.bucket.canvas, 24, 0);
+    return c;
+  });
+  S.feeders = {};
+  ['heno', 'hojas', 'frutas', 'semillas'].forEach((tipo) =&gt; {
+    const { canvas: c, ctx: g } = crearOffscreen(36, 20);
+    sombraOval(g, 18, 17, 16, 3);
+    px(g, 2, 6, 32, 11, '#24140a'); px(g, 3, 7, 30, 9, '#8c562c'); px(g, 5, 8, 26, 6, '#5c3518');
+    if (tipo === 'heno') { px(g, 6, 5, 24, 6, '#eab308'); px(g, 8, 4, 18, 3, '#fef08a'); }
+    else if (tipo === 'hojas') { px(g, 6, 5, 24, 6, '#16a34a'); px(g, 9, 4, 16, 4, '#4ade80'); }
+    else if (tipo === 'frutas') { px(g, 7, 5, 6, 5, '#ef4444'); px(g, 15, 4, 6, 6, '#f97316'); px(g, 23, 5, 6, 5, '#22c55e'); }
+    else { px(g, 7, 6, 22, 5, '#d97706'); px(g, 9, 5, 16, 3, '#fde047'); }
+    S.feeders[tipo] = c;
+  });
+  S.muebles = {
+    anforaGrande: { entrada: cargarImagenCache('/sprites/muebles/anfora.png'), w: 30, h: 30 },
+    anforaPequena: { entrada: cargarImagenCache('/sprites/muebles/anfora.png'), w: 24, h: 24 },
+    bebedero: {
+      entrada: cargarImagenCache('/sprites/muebles/bebedero.png'),
+      w: 56,
+      h: 63,
+      cols: 4,
+      rows: 2
+    },
+    cama_noe: { entrada: cargarImagenCache('/sprites/muebles/cama_noe.png'), w: 96, h: 72 },
+    cama_sem: { entrada: cargarImagenCache('/sprites/muebles/cama_sem.png'), w: 96, h: 72 },
+    cama_cam: { entrada: cargarImagenCache('/sprites/muebles/cama_cam.png'), w: 96, h: 72 },
+    cama_jafet: { entrada: cargarImagenCache('/sprites/muebles/cama_jafet.png'), w: 96, h: 72 },
+    mesaComedor: { entrada: cargarImagenCache('/sprites/muebles/mesa_comedor.png'), w: 220, h: 124 },
+    mesaNoche: { entrada: cargarImagenCache('/sprites/muebles/mesa_noche.png'), w: 30, h: 30 }
+  };
+  {
+    const { canvas: c, ctx: g } = crearOffscreen(32, 32);
+    sombraOval(g, 16, 28, 9, 3);
+    px(g, 14, 16, 4, 12, '#24140a'); px(g, 15, 16, 2, 11, '#784824');
+    px(g, 3, 2, 26, 16, '#24140a'); px(g, 4, 3, 24, 14, '#a66d3f');
+    px(g, 11, 8, 10, 6, '#24140a'); px(g, 12, 9, 8, 4, '#f59e0b');
+    S.sign_locked = { canvas: c, w: 32, h: 32 };
+  }
+  return S;
+}
+</file>
+    <file path="src/juego/trivia/index.js">// src/juego/trivia/index.js
+import { PREGUNTAS_BAJO } from './preguntasBajo';
+import { PREGUNTAS_MEDIO } from './preguntasMedio';
+import { PREGUNTAS_ALTO } from './preguntasAlto';
+
+export const NIVELES_TRIVIA = [
+  {
+    id: 'bajo',
+    titulo: 'Nivel Bajo',
+    subtitulo: 'Relatos esenciales',
+    puntos: 10,
+    color: 'emerald',
+    preguntas: PREGUNTAS_BAJO
+  },
+  {
+    id: 'medio',
+    titulo: 'Nivel Medio',
+    subtitulo: 'Detalles bíblicos',
+    puntos: 20,
+    color: 'amber',
+    preguntas: PREGUNTAS_MEDIO
+  },
+  {
+    id: 'alto',
+    titulo: 'Nivel Alto',
+    subtitulo: 'Cronología y medidas',
+    puntos: 35,
+    color: 'rose',
+    preguntas: PREGUNTAS_ALTO
+  }
+];
+
+export const RECOMPENSAS_TRIVIA = [
+  {
+    id: 'animal_aguilas',
+    tipo: 'animal',
+    animalId: 'aguilas',
+    icono: '🦅',
+    titulo: 'Pareja de Águilas Reales',
+    descripcion: 'Desbloquea las Águilas Reales en el ala derecha del Piso 3.',
+    costo: 40
+  },
+  {
+    id: 'animal_pavos_reales',
+    tipo: 'animal',
+    animalId: 'pavos_reales',
+    icono: '🦚',
+    titulo: 'Pareja de Pavos Reales',
+    descripcion: 'Desbloquea los Pavos Reales en el Piso 3.',
+    costo: 70
+  },
+  {
+    id: 'animal_alpacas',
+    tipo: 'animal',
+    animalId: 'alpacas',
+    icono: '🦙',
+    titulo: 'Pareja de Alpacas',
+    descripcion: 'Desbloquea las Alpacas en el Piso 3.',
+    costo: 100
+  },
+  {
+    id: 'animal_flamencos',
+    tipo: 'animal',
+    animalId: 'flamencos',
+    icono: '🦩',
+    titulo: 'Pareja de Flamencos',
+    descripcion: 'Desbloquea los Flamencos en el Piso 3.',
+    costo: 140
+  }
+];
+
+export function obtenerNivelTrivia(nivelId) {
+  return NIVELES_TRIVIA.find((n) =&gt; n.id === nivelId) || NIVELES_TRIVIA[0];
+}</file>
+    <file path="src/juego/trivia/ModalTriviaArca.jsx">// src/juego/trivia/ModalTriviaArca.jsx
+import { useState, useMemo } from 'react';
+import { NIVELES_TRIVIA, RECOMPENSAS_TRIVIA, obtenerNivelTrivia } from './index';
+
+export default function ModalTriviaArca({
+  progresoTrivia,
+  alCerrar,
+  alAbrirColeccion,
+  alDesbloquearRecompensa
+}) {
+  const [tab, setTab] = useState('jugar'); // 'jugar' | 'recompensas'
+  const [nivelId, setNivelId] = useState('bajo');
+  const [indice, setIndice] = useState(0);
+  const [seleccion, setSeleccion] = useState(null);
+  const [ultimoPremio, setUltimoPremio] = useState(null);
+  const [mensajeCanje, setMensajeCanje] = useState('');
+
+  const nivel = useMemo(() =&gt; obtenerNivelTrivia(nivelId), [nivelId]);
+  const respondidasSet = useMemo(
+    () =&gt; new Set(progresoTrivia.respondidasIds || []),
+    [progresoTrivia.respondidasIds]
+  );
+
+  // Muestra primero preguntas pendientes del nivel; si completó todas, permite repasar
+  const preguntasOrdenadas = useMemo(() =&gt; {
+    const pendientes = nivel.preguntas.filter((p) =&gt; !respondidasSet.has(p.id));
+    const hechas = nivel.preguntas.filter((p) =&gt; respondidasSet.has(p.id));
+    return [...pendientes, ...hechas];
+  }, [nivel, nivelId]); // Reordena solo al cambiar de nivel
+
+  const preguntaActual = preguntasOrdenadas[indice % preguntasOrdenadas.length];
+
+  const cambiarNivel = (nuevoId) =&gt; {
+    setNivelId(nuevoId);
+    setIndice(0);
+    setSeleccion(null);
+    setUltimoPremio(null);
+  };
+
+  const elegirOpcion = (idx) =&gt; {
+    if (seleccion !== null || !preguntaActual) return;
+    setSeleccion(idx);
+    const esCorrecta = idx === preguntaActual.correcta;
+    const res = progresoTrivia.registrarRespuesta(preguntaActual.id, esCorrecta, nivel.puntos);
+    setUltimoPremio({ esCorrecta, ...res });
+  };
+
+  const siguientePregunta = () =&gt; {
+    setSeleccion(null);
+    setUltimoPremio(null);
+    setIndice((prev) =&gt; (prev + 1) % preguntasOrdenadas.length);
+  };
+
+  const manejarCanje = (rec) =&gt; {
+    const res = progresoTrivia.canjearRecompensa(rec.id);
+    setMensajeCanje(res.msg);
+    if (res.ok) alDesbloquearRecompensa?.(rec);
+    setTimeout(() =&gt; setMensajeCanje(''), 3000);
+  };
+
+  return (
+    &lt;div
+      className="fixed inset-0 z-[5500] bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5"
+      onClick={alCerrar}
+    &gt;
+      &lt;div
+        className="bg-[#231710] border-2 border-[#7c5539] rounded-2xl w-full max-w-2xl max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden"
+        onClick={(e) =&gt; e.stopPropagation()}
+      &gt;
+        {/* Cabecera */}
+        &lt;div className="px-4 py-3 bg-[#1a110b] border-b border-[#5c3d28] flex flex-wrap items-center justify-between gap-2"&gt;
+          &lt;div&gt;
+            &lt;h2 className="text-xs sm:text-sm font-black text-amber-300 uppercase flex items-center gap-1.5"&gt;
+              &lt;span&gt;📜&lt;/span&gt; Libro de Bitácora — Ayuda a Noé
+            &lt;/h2&gt;
+            &lt;p className="text-[11px] text-amber-100/70"&gt;
+              Responde preguntas bíblicas (TNM) y gana Hojas de Olivo.
+            &lt;/p&gt;
+          &lt;/div&gt;
+          &lt;div className="flex items-center gap-2"&gt;
+            &lt;div className="bg-[#120b07] border border-emerald-500/40 rounded-lg px-2.5 py-1 text-xs font-extrabold text-emerald-300"&gt;
+              🌿 {progresoTrivia.hojasOlivo}
+            &lt;/div&gt;
+            &lt;div className="bg-[#120b07] border border-amber-500/40 rounded-lg px-2 py-1 text-[11px] font-bold text-amber-300"&gt;
+              🔥 {progresoTrivia.rachaActual}
+            &lt;/div&gt;
+            &lt;button
+              type="button"
+              onClick={alCerrar}
+              className="arca-btn-retro rounded-lg px-2.5 py-1 text-xs font-bold text-amber-100"
+            &gt;
+              ✕
+            &lt;/button&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+
+        {/* Pestañas principales */}
+        &lt;div className="px-4 py-2 bg-[#2a1c14] border-b border-[#4a3222] flex flex-wrap items-center justify-between gap-2"&gt;
+          &lt;div className="flex gap-1.5"&gt;
+            &lt;button
+              type="button"
+              onClick={() =&gt; setTab('jugar')}
+              className={`arca-btn-retro rounded-lg px-3 py-1 text-xs font-bold ${tab === 'jugar' ? 'arca-active-tab' : 'text-amber-100'}`}
+            &gt;
+              ❓ Trivia Bíblica
+            &lt;/button&gt;
+            &lt;button
+              type="button"
+              onClick={() =&gt; setTab('recompensas')}
+              className={`arca-btn-retro rounded-lg px-3 py-1 text-xs font-bold ${tab === 'recompensas' ? 'arca-active-tab' : 'text-amber-100'}`}
+            &gt;
+              🎁 Recompensas
+            &lt;/button&gt;
+          &lt;/div&gt;
+          {alAbrirColeccion &amp;&amp; (
+            &lt;button
+              type="button"
+              onClick={() =&gt; { alCerrar(); alAbrirColeccion(); }}
+              className="arca-btn-retro rounded-lg px-2.5 py-1 text-xs font-bold text-amber-200"
+            &gt;
+              🐾 Ver Colección
+            &lt;/button&gt;
+          )}
+        &lt;/div&gt;
+
+        {/* Contenido */}
+        &lt;div className="p-4 overflow-y-auto arca-scroll space-y-3"&gt;
+          {tab === 'jugar' &amp;&amp; preguntaActual &amp;&amp; (
+            &lt;&gt;
+              {/* Selector de dificultad */}
+              &lt;div className="grid grid-cols-3 gap-2"&gt;
+                {NIVELES_TRIVIA.map((n) =&gt; {
+                  const completadas = n.preguntas.filter((p) =&gt; respondidasSet.has(p.id)).length;
+                  const activo = n.id === nivelId;
+                  return (
+                    &lt;button
+                      key={n.id}
+                      type="button"
+                      onClick={() =&gt; cambiarNivel(n.id)}
+                      className={`arca-btn-retro rounded-xl p-2 text-left ${activo ? 'arca-active-tab' : 'text-amber-100'}`}
+                    &gt;
+                      &lt;div className="flex items-center justify-between text-xs font-black"&gt;
+                        &lt;span&gt;{n.titulo}&lt;/span&gt;
+                        &lt;span&gt;+{n.puntos}🌿&lt;/span&gt;
+                      &lt;/div&gt;
+                      &lt;div className={`text-[10px] mt-0.5 font-semibold ${activo ? 'text-[#3b220c]' : 'text-amber-200/70'}`}&gt;
+                        {completadas}/{n.preguntas.length} dominadas
+                      &lt;/div&gt;
+                    &lt;/button&gt;
+                  );
+                })}
+              &lt;/div&gt;
+
+              {/* Tarjeta de pregunta */}
+              &lt;div className="bg-[#18100a] border border-[#5c3d28] rounded-xl p-4 space-y-3"&gt;
+                &lt;div className="flex items-center justify-between text-[11px] font-bold text-amber-300/80"&gt;
+                  &lt;span&gt;Pregunta {(indice % preguntasOrdenadas.length) + 1} de {preguntasOrdenadas.length}&lt;/span&gt;
+                  {respondidasSet.has(preguntaActual.id) &amp;&amp; (
+                    &lt;span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"&gt;
+                      ✓ Repaso (+2🌿)
+                    &lt;/span&gt;
+                  )}
+                &lt;/div&gt;
+
+                &lt;p className="text-sm sm:text-base font-extrabold text-amber-50 leading-snug"&gt;
+                  {preguntaActual.pregunta}
+                &lt;/p&gt;
+
+                &lt;div className="grid grid-cols-1 sm:grid-cols-2 gap-2"&gt;
+                  {preguntaActual.opciones.map((op, i) =&gt; {
+                    const respondida = seleccion !== null;
+                    const esCorrecta = i === preguntaActual.correcta;
+                    const esElegida = i === seleccion;
+                    let estilo = 'bg-[#2c1e15] hover:bg-[#3a281c] border-[#6e4c34] text-amber-100';
+                    if (respondida) {
+                      if (esCorrecta) estilo = 'bg-emerald-700/80 border-emerald-400 text-white';
+                      else if (esElegida) estilo = 'bg-rose-800/80 border-rose-400 text-white';
+                      else estilo = 'bg-[#1c130d] border-[#3d281b] text-amber-100/45';
+                    }
+                    return (
+                      &lt;button
+                        key={op}
+                        type="button"
+                        disabled={respondida}
+                        onClick={() =&gt; elegirOpcion(i)}
+                        className={`text-left px-3 py-2.5 rounded-xl border-2 text-xs sm:text-sm font-bold transition-all ${estilo}`}
+                      &gt;
+                        &lt;span className="opacity-70 mr-1.5"&gt;{String.fromCharCode(65 + i)}.&lt;/span&gt;
+                        {op}
+                      &lt;/button&gt;
+                    );
+                  })}
+                &lt;/div&gt;
+
+                {/* Explicación y cita bíblica */}
+                {seleccion !== null &amp;&amp; (
+                  &lt;div className={`rounded-xl p-3 border text-xs space-y-1.5 ${
+                    ultimoPremio?.esCorrecta
+                      ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-100'
+                      : 'bg-rose-950/60 border-rose-500/50 text-rose-100'
+                  }`}&gt;
+                    &lt;div className="flex flex-wrap items-center justify-between gap-2 font-black"&gt;
+                      &lt;span&gt;
+                        {ultimoPremio?.esCorrecta
+                          ? `¡Correcto! +${ultimoPremio.ganado} 🌿${ultimoPremio.bonoRacha ? ` (+${ultimoPremio.bonoRacha} 🌿 bono racha)` : ''}`
+                          : 'No era esa opción, ¡pero ya lo aprendiste!'}
+                      &lt;/span&gt;
+                      &lt;span className="px-2 py-0.5 rounded bg-black/40 text-amber-300"&gt;
+                        📖 {preguntaActual.cita}
+                      &lt;/span&gt;
+                    &lt;/div&gt;
+                    &lt;p className="text-amber-50/90 leading-relaxed"&gt;{preguntaActual.explicacion}&lt;/p&gt;
+                    &lt;div className="pt-1 flex justify-end"&gt;
+                      &lt;button
+                        type="button"
+                        onClick={siguientePregunta}
+                        className="arca-btn-retro arca-btn-gold rounded-lg px-4 py-1.5 text-xs font-extrabold"
+                      &gt;
+                        Siguiente pregunta ▶
+                      &lt;/button&gt;
+                    &lt;/div&gt;
+                  &lt;/div&gt;
+                )}
+              &lt;/div&gt;
+            &lt;/&gt;
+          )}
+
+          {tab === 'recompensas' &amp;&amp; (
+            &lt;div className="space-y-2.5"&gt;
+              &lt;p className="text-xs text-amber-100/80"&gt;
+                Canjea tus &lt;strong&gt;Hojas de Olivo (🌿)&lt;/strong&gt; para traer parejas especiales al ala derecha del Piso 3 sin esperar a fin de mes.
+              &lt;/p&gt;
+              {mensajeCanje &amp;&amp; (
+                &lt;div className="bg-emerald-950/80 border border-emerald-400/60 text-emerald-200 rounded-lg px-3 py-2 text-xs font-bold"&gt;
+                  {mensajeCanje}
+                &lt;/div&gt;
+              )}
+              &lt;div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"&gt;
+                {RECOMPENSAS_TRIVIA.map((rec) =&gt; {
+                  const canjeada = progresoTrivia.recompensasIds.includes(rec.id);
+                  const alcanza = progresoTrivia.hojasOlivo &gt;= rec.costo;
+                  return (
+                    &lt;div
+                      key={rec.id}
+                      className={`rounded-xl p-3 border flex flex-col justify-between gap-2 ${
+                        canjeada ? 'bg-[#252b1f] border-emerald-500/50' : 'bg-[#1a120d] border-[#5c3d28]'
+                      }`}
+                    &gt;
+                      &lt;div className="flex items-start gap-2.5"&gt;
+                        &lt;span className="text-2xl"&gt;{rec.icono}&lt;/span&gt;
+                        &lt;div&gt;
+                          &lt;h4 className="text-xs font-black text-amber-100"&gt;{rec.titulo}&lt;/h4&gt;
+                          &lt;p className="text-[11px] text-amber-200/75 mt-0.5 leading-snug"&gt;{rec.descripcion}&lt;/p&gt;
+                        &lt;/div&gt;
+                      &lt;/div&gt;
+                      &lt;button
+                        type="button"
+                        disabled={canjeada || !alcanza}
+                        onClick={() =&gt; manejarCanje(rec)}
+                        className={`w-full py-1.5 rounded-lg text-xs font-extrabold border ${
+                          canjeada
+                            ? 'bg-emerald-700/40 text-emerald-300 border-emerald-500/40 cursor-default'
+                            : alcanza
+                              ? 'arca-btn-retro arca-btn-gold'
+                              : 'bg-[#241811] text-amber-200/40 border-[#4a3222] cursor-not-allowed'
+                        }`}
+                      &gt;
+                        {canjeada ? '✓ Desbloqueado en Piso 3' : `Canjear por ${rec.costo} 🌿`}
+                      &lt;/button&gt;
+                    &lt;/div&gt;
+                  );
+                })}
+              &lt;/div&gt;
+            &lt;/div&gt;
+          )}
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+}</file>
+    <file path="src/juego/trivia/preguntasAlto.js">// src/juego/trivia/preguntasAlto.js
+// Nivel Alto (35 Hojas de Olivo por acierto) — Basado en la Traducción del Nuevo Mundo (jw.org)
+
+export const PREGUNTAS_ALTO = [
+  {
+    id: 'a1',
+    pregunta: '¿Qué edad tenía Noé exactamente cuando comenzó el Diluvio?',
+    opciones: ['500 años', '600 años', '700 años', '650 años'],
+    correcta: 1,
+    cita: 'Génesis 7:6',
+    explicacion: 'La Biblia especifica que "Noé tenía 600 años cuando el diluvio inundó la tierra".'
+  },
+  {
+    id: 'a2',
+    pregunta: '¿Cuáles eran las medidas exactas del arca en codos (largo × ancho × alto)?',
+    opciones: [
+      '200 × 40 × 20 codos',
+      '300 × 50 × 30 codos',
+      '400 × 60 × 40 codos',
+      '150 × 30 × 20 codos'
+    ],
+    correcta: 1,
+    cita: 'Génesis 6:15',
+    explicacion: 'Medía 300 codos de largo, 50 de ancho y 30 de alto (proporción muy estable para flotar).'
+  },
+  {
+    id: 'a3',
+    pregunta: '¿De qué altura debía ser la abertura de luz (tsohar) que rodeaba la parte superior del arca?',
+    opciones: ['Medio codo', 'Un codo', 'Tres codos', 'Cinco codos'],
+    correcta: 1,
+    cita: 'Génesis 6:16',
+    explicacion: 'Se terminó a "un codo de la parte superior", permitiendo ventilación e iluminación natural.'
+  },
+  {
+    id: 'a4',
+    pregunta: '¿Durante cuántos días continuaron las aguas inundando la tierra con gran fuerza?',
+    opciones: ['40 días', '100 días', '150 días', '365 días'],
+    correcta: 2,
+    cita: 'Génesis 7:24',
+    explicacion: 'Aunque llovió 40 días, las aguas siguieron inundando la tierra durante 150 días.'
+  },
+  {
+    id: 'a5',
+    pregunta: '¿Cuántos días antes de que empezara la lluvia le dijo Jehová a Noé que entrara al arca?',
+    opciones: ['3 días antes', '7 días antes', '14 días antes', '1 día antes'],
+    correcta: 1,
+    cita: 'Génesis 7:4, 10',
+    explicacion: 'Jehová le avisó que "dentro de siete días" haría llover, dándole tiempo para acomodar a todos.'
+  },
+  {
+    id: 'a6',
+    pregunta: '¿En qué día y mes del año 600 de Noé se abrieron las compuertas de los cielos?',
+    opciones: [
+      'Día 1 del primer mes',
+      'Día 17 del segundo mes',
+      'Día 10 del séptimo mes',
+      'Día 27 del segundo mes'
+    ],
+    correcta: 1,
+    cita: 'Génesis 7:11',
+    explicacion: 'El Diluvio comenzó el día 17 del mes segundo del año 600 de la vida de Noé.'
+  },
+  {
+    id: 'a7',
+    pregunta: '¿Quién fue el padre de Noé y qué expresó al ponerle ese nombre?',
+    opciones: [
+      'Lamec, esperando consuelo de su duro trabajo',
+      'Enoc, esperando larga vida',
+      'Set, esperando paz en la tierra',
+      'Matusalén, esperando un nuevo mundo'
+    ],
+    correcta: 0,
+    cita: 'Génesis 5:28, 29',
+    explicacion: 'Lamec lo llamó Noé (que probablemente significa "descanso" o "consuelo").'
+  },
+  {
+    id: 'a8',
+    pregunta: '¿Cuántos años vivió Noé en total?',
+    opciones: ['777 años', '850 años', '950 años', '969 años'],
+    correcta: 2,
+    cita: 'Génesis 9:28, 29',
+    explicacion: 'Noé vivió 350 años después del Diluvio, llegando a un total de 950 años.'
+  },
+  {
+    id: 'a9',
+    pregunta: '¿Cuántos días esperó Noé entre el segundo y el tercer envío de la paloma?',
+    opciones: ['3 días', '7 días', '10 días', '14 días'],
+    correcta: 1,
+    cita: 'Génesis 8:10, 12',
+    explicacion: 'Noé esperó otros 7 días antes de soltar la paloma por tercera vez, cuando ya no regresó.'
+  },
+  {
+    id: 'a10',
+    pregunta: '¿En qué capítulo del libro de Hebreos se destaca la fe de Noé al construir el arca?',
+    opciones: ['Hebreos capítulo 4', 'Hebreos capítulo 9', 'Hebreos capítulo 11', 'Hebreos capítulo 13'],
+    correcta: 2,
+    cita: 'Hebreos 11:7',
+    explicacion: 'Hebreos 11:7 destaca que por la fe Noé mostró temor de Dios y construyó un arca para salvar a su familia.'
+  },
+  {
+    id: 'a11',
+    pregunta: '¿Por cuánto subieron las aguas por encima de las montañas más altas?',
+    opciones: ['5 codos', '10 codos', '15 codos', '30 codos'],
+    correcta: 2,
+    cita: 'Génesis 7:20',
+    explicacion: 'Las aguas subieron hasta 15 codos (unos 6,5 metros) por encima de las cumbres.'
+  },
+  {
+    id: 'a12',
+    pregunta: '¿Qué mandamiento respecto a la vida y la sangre le dio Jehová a Noé al salir del arca?',
+    opciones: [
+      'No comer carne nunca',
+      'Podían comer carne, pero no comer la sangre',
+      'Solo comer frutos del campo',
+      'Ayunar cada mes nuevo'
+    ],
+    correcta: 1,
+    cita: 'Génesis 9:3, 4',
+    explicacion: 'Jehová permitió comer animales como alimento, pero prohibió comer carne con su vida, es decir, su sangre.'
+  }
+];</file>
+    <file path="src/juego/trivia/preguntasBajo.js">// src/juego/trivia/preguntasBajo.js
+// Nivel Bajo (10 Hojas de Olivo por acierto) — Basado en la Traducción del Nuevo Mundo (jw.org)
+
+export const PREGUNTAS_BAJO = [
+  {
+    id: 'b1',
+    pregunta: '¿Quién le dio a Noé las instrucciones exactas para construir el arca?',
+    opciones: ['Jehová Dios', 'Moisés', 'Abrahán', 'Enoc'],
+    correcta: 0,
+    cita: 'Génesis 6:13, 14',
+    explicacion: 'Jehová le avisó a Noé del diluvio y le dio el diseño completo para construir el arca.'
+  },
+  {
+    id: 'b2',
+    pregunta: '¿Con qué tipo de madera le mandó Jehová a Noé hacer el arca?',
+    opciones: ['Madera de cedro', 'Madera resinosa', 'Madera de olivo', 'Madera de roble'],
+    correcta: 1,
+    cita: 'Génesis 6:14',
+    explicacion: 'La Traducción del Nuevo Mundo indica que Noé hizo el arca de madera resinosa y la cubrió con alquitrán.'
+  },
+  {
+    id: 'b3',
+    pregunta: '¿Cómo se llamaban los tres hijos de Noé?',
+    opciones: [
+      'Caín, Abel y Set',
+      'Sem, Cam y Jafet',
+      'Abrahán, Isaac y Jacob',
+      'Pedro, Santiago y Juan'
+    ],
+    correcta: 1,
+    cita: 'Génesis 6:10',
+    explicacion: 'Los tres hijos de Noé —Sem, Cam y Jafet— trabajaron junto con él y entraron en el arca con sus esposas.'
+  },
+  {
+    id: 'b4',
+    pregunta: '¿Cuántas personas en total se salvaron dentro del arca?',
+    opciones: ['4 personas', '6 personas', '8 personas', '12 personas'],
+    correcta: 2,
+    cita: '1 Pedro 3:20',
+    explicacion: 'Se salvaron 8 personas: Noé, su esposa, sus tres hijos y las tres esposas de sus hijos.'
+  },
+  {
+    id: 'b5',
+    pregunta: '¿Cuántos días y cuántas noches estuvo lloviendo sin parar durante el Diluvio?',
+    opciones: ['7 días y 7 noches', '12 días y 12 noches', '40 días y 40 noches', '100 días y 100 noches'],
+    correcta: 2,
+    cita: 'Génesis 7:12',
+    explicacion: 'El aguacero cayó sobre la tierra durante 40 días y 40 noches.'
+  },
+  {
+    id: 'b6',
+    pregunta: '¿Qué trajo en su pico la paloma cuando volvió por segunda vez al arca?',
+    opciones: [
+      'Una espiga de trigo',
+      'Una hoja de olivo recién arrancada',
+      'Una ramita de higuera',
+      'Un pétalo de flor'
+    ],
+    correcta: 1,
+    cita: 'Génesis 8:11',
+    explicacion: 'La hoja de olivo recién arrancada le mostró a Noé que las aguas ya habían bajado de la tierra.'
+  },
+  {
+    id: 'b7',
+    pregunta: '¿Qué señal puso Jehová en las nubes como recordatorio de que no volvería a destruir la tierra con un diluvio?',
+    opciones: ['Una estrella brillante', 'Un arcoíris', 'Una columna de humo', 'Un relámpago'],
+    correcta: 1,
+    cita: 'Génesis 9:13',
+    explicacion: 'Jehová puso su arcoíris en las nubes como señal visible de su pacto con la tierra.'
+  },
+  {
+    id: 'b8',
+    pregunta: '¿Quién cerró la puerta del arca antes de que empezara el Diluvio?',
+    opciones: ['Noé', 'Sem', 'Jehová', 'Un ángel visible'],
+    correcta: 2,
+    cita: 'Génesis 7:16',
+    explicacion: 'Después de que entraron todos, la Biblia dice que "Jehová cerró la puerta detrás de él".'
+  },
+  {
+    id: 'b9',
+    pregunta: '¿Cómo se llamaban el primer hombre y la primera mujer que creó Dios?',
+    opciones: ['Abrahán y Sara', 'Adán y Eva', 'Isaac y Rebeca', 'José y María'],
+    correcta: 1,
+    cita: 'Génesis 2:7; 3:20',
+    explicacion: 'Jehová formó a Adán del polvo del suelo y creó a Eva como su compañera.'
+  },
+  {
+    id: 'b10',
+    pregunta: '¿Qué joven pastor derrotó al gigante Goliat confiando en Jehová?',
+    opciones: ['Salomón', 'David', 'Daniel', 'Samuel'],
+    correcta: 1,
+    cita: '1 Samuel 17:45, 49',
+    explicacion: 'David venció a Goliat con una honda y una sola piedra porque acudió en el nombre de Jehová.'
+  },
+  {
+    id: 'b11',
+    pregunta: '¿Qué profeta fue tragado por un enorme pez y estuvo tres días y tres noches en su vientre?',
+    opciones: ['Elías', 'Jonás', 'Isaías', 'Jeremías'],
+    correcta: 1,
+    cita: 'Jonás 1:17',
+    explicacion: 'Jehová envió un gran pez que se tragó a Jonás y luego lo vomitó en tierra firme.'
+  },
+  {
+    id: 'b12',
+    pregunta: '¿En qué ciudad nació Jesús?',
+    opciones: ['Nazaret', 'Jerusalén', 'Belén', 'Capernaúm'],
+    correcta: 2,
+    cita: 'Mateo 2:1',
+    explicacion: 'Jesús nació en Belén de Judea, cumpliendo la profecía de Miqueas 5:2.'
+  }
+];</file>
+    <file path="src/juego/trivia/preguntasMedio.js">// src/juego/trivia/preguntasMedio.js
+// Nivel Medio (20 Hojas de Olivo por acierto) — Basado en la Traducción del Nuevo Mundo (jw.org)
+
+export const PREGUNTAS_MEDIO = [
+  {
+    id: 'm1',
+    pregunta: '¿Cuántos pisos o cubiertas tenía el arca de Noé?',
+    opciones: ['Dos pisos', 'Tres pisos', 'Cuatro pisos', 'Cinco pisos'],
+    correcta: 1,
+    cita: 'Génesis 6:16',
+    explicacion: 'Jehová indicó hacer el arca con "un piso inferior, un segundo piso y un tercer piso".'
+  },
+  {
+    id: 'm2',
+    pregunta: '¿Qué ave soltó Noé primero antes de enviar a la paloma?',
+    opciones: ['Un águila', 'Un cuervo', 'Un gorrión', 'Una golondrina'],
+    correcta: 1,
+    cita: 'Génesis 8:7',
+    explicacion: 'Noé soltó primero un cuervo, que estuvo yendo y viniendo hasta que las aguas se secaron.'
+  },
+  {
+    id: 'm3',
+    pregunta: '¿Sobre qué montañas quedó reposando el arca cuando comenzaron a bajar las aguas?',
+    opciones: ['Monte Sinaí', 'Montes de Ararat', 'Monte Carmelo', 'Monte de los Olivos'],
+    correcta: 1,
+    cita: 'Génesis 8:4',
+    explicacion: 'El arca se posó sobre las montañas de Ararat en el séptimo mes.'
+  },
+  {
+    id: 'm4',
+    pregunta: '¿Cuántos animales puros de cada clase le mandó Jehová a Noé meter en el arca?',
+    opciones: ['De dos en dos', 'De cinco en cinco', 'De siete en siete', 'De diez en diez'],
+    correcta: 2,
+    cita: 'Génesis 7:2',
+    explicacion: 'De los animales no puros entraron de dos en dos, pero de los puros entraron de siete en siete.'
+  },
+  {
+    id: 'm5',
+    pregunta: '¿Con qué cubrió Noé el arca por dentro y por fuera para hacerla impermeable?',
+    opciones: ['Barro cocido', 'Alquitrán', 'Cera de abeja', 'Aceite de oliva'],
+    correcta: 1,
+    cita: 'Génesis 6:14',
+    explicacion: 'El alquitrán selló las juntas de la madera resinosa por dentro y por fuera.'
+  },
+  {
+    id: 'm6',
+    pregunta: '¿Qué fue lo primero que hizo Noé al salir del arca con su familia?',
+    opciones: [
+      'Construyó una casa de piedra',
+      'Edificó un altar a Jehová',
+      'Plantó un campo de trigo',
+      'Dividió la tierra entre sus hijos'
+    ],
+    correcta: 1,
+    cita: 'Génesis 8:20',
+    explicacion: 'En gratitud por su salvación, Noé construyó un altar y ofreció sacrificios puros a Jehová.'
+  },
+  {
+    id: 'm7',
+    pregunta: '¿Cómo llama el apóstol Pedro a Noé en su segunda carta?',
+    opciones: [
+      'Constructor fiel',
+      'Predicador de justicia',
+      'Siervo del mar',
+      'Guardián de animales'
+    ],
+    correcta: 1,
+    cita: '2 Pedro 2:5',
+    explicacion: 'Noé no solo construyó el arca, también advirtió a la gente como "predicador de justicia".'
+  },
+  {
+    id: 'm8',
+    pregunta: '¿Quién fue el abuelo de Noé, conocido por ser el hombre que más años vivió en la Biblia?',
+    opciones: ['Enoc', 'Matusalén', 'Set', 'Jared'],
+    correcta: 1,
+    cita: 'Génesis 5:25-29',
+    explicacion: 'Matusalén vivió 969 años, fue padre de Lamec y abuelo de Noé.'
+  },
+  {
+    id: 'm9',
+    pregunta: '¿Cuál es el libro de la Biblia que contiene más capítulos?',
+    opciones: ['Isaías', 'Génesis', 'Salmos', 'Proverbios'],
+    correcta: 2,
+    cita: 'Salmos 1–150',
+    explicacion: 'El libro de los Salmos cuenta con 150 cantos y oraciones inspiradas.'
+  },
+  {
+    id: 'm10',
+    pregunta: '¿Cuántas plagas envió Jehová sobre Egipto antes de que Faraón dejara salir a Israel?',
+    opciones: ['7 plagas', '10 plagas', '12 plagas', '3 plagas'],
+    correcta: 1,
+    cita: 'Éxodo 7–12',
+    explicacion: 'Jehová demostró su supremacía sobre los dioses falsos de Egipto mediante 10 plagas.'
+  },
+  {
+    id: 'm11',
+    pregunta: '¿Qué joven discípulo recibió dos cartas del apóstol Pablo y conocía las Escrituras desde la infancia?',
+    opciones: ['Tito', 'Timoteo', 'Marcos', 'Lucas'],
+    correcta: 1,
+    cita: '2 Timoteo 3:14, 15',
+    explicacion: 'Su madre Eunice y su abuela Loida le enseñaron los escritos santos desde muy pequeño.'
+  },
+  {
+    id: 'm12',
+    pregunta: '¿A qué amigo resucitó Jesús cuando ya llevaba cuatro días en la tumba?',
+    opciones: ['Esteban', 'Lázaro', 'Bartimeo', 'Zaqueo'],
+    correcta: 1,
+    cita: 'Juan 11:39-44',
+    explicacion: 'En Betania, Jesús resucitó a Lázaro, hermano de Marta y María.'
+  }
+];</file>
+    <file path="src/juego/trivia/useProgresoTrivia.js">// src/juego/trivia/useProgresoTrivia.js
+import { useState, useEffect, useCallback } from 'react';
+import localforage from 'localforage';
+import { RECOMPENSAS_TRIVIA } from './index';
+
+const LLAVE_TRIVIA = 'predicamap_arca_trivia';
+
+const ESTADO_INICIAL = {
+  hojasOlivo: 0,
+  respondidasIds: [],
+  rachaActual: 0,
+  mejorRacha: 0,
+  recompensasIds: []
+};
+
+export default function useProgresoTrivia() {
+  const [progreso, setProgreso] = useState(ESTADO_INICIAL);
+  const [cargado, setCargado] = useState(false);
+
+  useEffect(() =&gt; {
+    let activo = true;
+    localforage.getItem(LLAVE_TRIVIA)
+      .then((guardado) =&gt; {
+        if (activo &amp;&amp; guardado) {
+          setProgreso({ ...ESTADO_INICIAL, ...guardado });
+        }
+      })
+      .catch(console.error)
+      .finally(() =&gt; { if (activo) setCargado(true); });
+    return () =&gt; { activo = false; };
+  }, []);
+
+  const guardar = useCallback((actualizador) =&gt; {
+    setProgreso((prev) =&gt; {
+      const siguiente = typeof actualizador === 'function' ? actualizador(prev) : actualizador;
+      localforage.setItem(LLAVE_TRIVIA, siguiente).catch(console.error);
+      return siguiente;
+    });
+  }, []);
+
+  const registrarRespuesta = useCallback((preguntaId, esCorrecta, puntosBase) =&gt; {
+    let resultado = { ganado: 0, bonoRacha: 0, yaRespondida: false };
+    guardar((prev) =&gt; {
+      if (!esCorrecta) {
+        return { ...prev, rachaActual: 0 };
+      }
+      const yaRespondida = prev.respondidasIds.includes(preguntaId);
+      const nuevaRacha = prev.rachaActual + 1;
+      const mejorRacha = Math.max(prev.mejorRacha, nuevaRacha);
+      // Si ya la respondió antes, da 2 🌿 de repaso; si es nueva, da el premio completo
+      const ganado = yaRespondida ? 2 : puntosBase;
+      const bonoRacha = (!yaRespondida &amp;&amp; nuevaRacha &gt; 0 &amp;&amp; nuevaRacha % 5 === 0) ? 15 : 0;
+      resultado = { ganado, bonoRacha, yaRespondida };
+
+      return {
+        ...prev,
+        hojasOlivo: prev.hojasOlivo + ganado + bonoRacha,
+        respondidasIds: yaRespondida ? prev.respondidasIds : [...prev.respondidasIds, preguntaId],
+        rachaActual: nuevaRacha,
+        mejorRacha
+      };
+    });
+    return resultado;
+  }, [guardar]);
+
+  const canjearRecompensa = useCallback((recompensaId) =&gt; {
+    const rec = RECOMPENSAS_TRIVIA.find((r) =&gt; r.id === recompensaId);
+    if (!rec) return { ok: false, msg: 'Recompensa no encontrada.' };
+
+    let exito = false;
+    guardar((prev) =&gt; {
+      if (prev.recompensasIds.includes(recompensaId) || prev.hojasOlivo &lt; rec.costo) {
+        return prev;
+      }
+      exito = true;
+      return {
+        ...prev,
+        hojasOlivo: prev.hojasOlivo - rec.costo,
+        recompensasIds: [...prev.recompensasIds, recompensaId]
+      };
+    });
+
+    return exito
+      ? { ok: true, msg: `¡Desbloqueaste ${rec.titulo}!`, recompensa: rec }
+      : { ok: false, msg: 'Necesitas más Hojas de Olivo.' };
+  }, [guardar]);
+
+  const animalesDesbloqueadosPorTrivia = RECOMPENSAS_TRIVIA
+    .filter((r) =&gt; r.tipo === 'animal' &amp;&amp; progreso.recompensasIds.includes(r.id))
+    .map((r) =&gt; r.animalId);
+
+  return {
+    ...progreso,
+    cargado,
+    animalesDesbloqueadosPorTrivia,
+    registrarRespuesta,
+    canjearRecompensa
+  };
+}</file>
+  </files>
+</repomix>

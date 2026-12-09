@@ -1,78 +1,84 @@
 /* src/juego/EstilosJuego.css */
-
-/* Contenedor principal de la cámara */
-.camara-juego {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  /* Las transiciones fluidas se aplican al mapa en movimiento */
-  transition: transform 0.1s linear;
+.arca-juego {
+  background: radial-gradient(circle at top, #2a1c13 0%, #100a07 100%);
+  color: #f8f1e5;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
-/* Cuadrícula del mapa del arca */
-.mapa-cuadricula {
-  display: grid;
-  background-color: #000;
-  box-shadow: 0 0 50px rgba(0,0,0,0.8);
+.arca-juego canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
 }
 
-.celda-mapa {
-  width: 32px;
-  height: 32px;
+.arca-arcade-frame {
+  background: #1e130c;
+  border: 3px solid #6b462c;
+  box-shadow:
+    0 0 0 2px #120b07,
+    0 16px 35px rgba(0, 0, 0, 0.72),
+    inset 0 0 20px rgba(0, 0, 0, 0.55);
 }
 
-/* Tipos de baldosas (Tiles) */
-.tipo-0 { 
-  /* Suelo de madera claro */
-  background-color: #8b5a2b; 
-  border: 1px solid #704214; 
+.arca-btn-retro {
+  background: linear-gradient(180deg, #5d3e28 0%, #3b2517 100%);
+  border: 2px solid #966642;
+  box-shadow: 0 2px 0 #1a1009, inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 0.08s ease, filter 0.15s ease;
+}
+.arca-btn-retro:hover { filter: brightness(1.12); }
+.arca-btn-retro:active { transform: translateY(1px); }
+
+.arca-btn-retro.arca-active-tab {
+  background: linear-gradient(180deg, #f5be41 0%, #c97f14 100%);
+  border-color: #ffe89e;
+  color: #211206;
 }
 
-.tipo-1 { 
-  /* Pared de madera oscura (Sólido) */
-  background-color: #3e2723; 
-  border: 1px solid #1c0a00; 
-  box-shadow: inset 0 0 5px rgba(0,0,0,0.5);
+.arca-btn-gold {
+  background: linear-gradient(180deg, #f8c954 0%, #d48b1c 100%);
+  border: 2px solid #ffe699;
+  color: #241407;
+  box-shadow: 0 2px 0 #784909, inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
-.tipo-2 { 
-  /* Paja para animales */
-  background-color: #fde047; 
-  border: 1px dashed #ca8a04; 
+.arca-btn-emerald {
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  border: 2px solid #86efac;
+  color: #ffffff;
+  box-shadow: 0 2px 0 #14532d, inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
-/* Personaje fijado al centro de la pantalla */
-.personaje-retro {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  /* Desplazamos la mitad de su tamaño (16px) para centrarlo exactamente */
-  transform: translate(-50%, -50%);
-  width: 32px;
-  height: 32px;
-  z-index: 10;
-  
-  /* Estilo temporal: un cuadro verde con un emoji para asegurar visibilidad */
-  background-color: #22c55e;
-  border: 2px solid #14532d;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-  box-shadow: 0 4px 6px rgba(0,0,0,0.5);
+.arca-dpad-btn {
+  background: rgba(54, 36, 24, 0.92);
+  border: 2px solid #966846;
+  box-shadow: 0 3px 0 #1a1009;
+  color: #fcebd2;
+  touch-action: none;
+}
+.arca-dpad-btn:active {
+  background: #d48b1c;
+  color: #1f1208;
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #1a1009;
 }
 
-.personaje-retro::after {
-  content: '🧑'; /* Personaje temporal */
+.arca-action-btn {
+  background: radial-gradient(circle at 35% 30%, #4ade80, #15803d 78%);
+  border: 3px solid #bbf7d0;
+  box-shadow: 0 4px 0 #14532d, 0 8px 18px rgba(0, 0, 0, 0.5);
+  touch-action: none;
+}
+.arca-action-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #14532d;
 }
 
-/* Animación de caminata fluida */
-.caminando {
-  animation: caminar-fluido 0.3s ease-in-out infinite alternate;
-}
-
-@keyframes caminar-fluido {
-  from { margin-top: 0px; }
-  to { margin-top: -4px; } 
-}
+.arca-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.arca-scroll::-webkit-scrollbar-track { background: #1a110b; }
+.arca-scroll::-webkit-scrollbar-thumb { background: #734c30; border-radius: 999px; }

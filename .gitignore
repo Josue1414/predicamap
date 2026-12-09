@@ -4,7 +4,7 @@ node_modules/
 /dist
 /build
 supabase
-
+_backup_sprites/
 Archivos de configuración local y variables de entorno secretas (¡MUY IMPORTANTE!)
 
 .env

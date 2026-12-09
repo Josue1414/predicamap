@@ -184,21 +184,24 @@ export default function useEstadoGlobal() {
   };
 
   // ★ NUEVA FUNCIÓN PARA ACTUALIZAR PERMISOS GENERALES (Congregación)
-  const actualizarPermisoCongregacionBD = async (campo, valor) => {
+  const actualizarPermisoCongregacionBD = async (permisos) => {
     if (!navigator.onLine || !congregacionActiva) {
       await mostrarAlerta("Sin conexión", "Necesitas internet para cambiar permisos.", "warning");
-      return;
+      return false;
     }
 
     // Actualización optimista
-    setCongregacionActiva(prev => ({ ...prev, [campo]: valor }));
+    setCongregacionActiva(prev => ({ ...prev, ...permisos }));
 
-    const { error } = await supabase.from('congregaciones').update({ [campo]: valor }).eq('id', congregacionActiva.id);
+    const { error } = await supabase.from('congregaciones').update(permisos).eq('id', congregacionActiva.id);
     
     if (error) {
       console.error("Error al actualizar permiso general:", error);
       await refrescarDatosCongregacion(); // Revertir si falla
+      await mostrarAlerta("Error al guardar", "No se pudieron guardar los permisos. Inténtalo de nuevo.", "danger");
+      return false;
     }
+    return true;
   };
 
   const crearLinkInvitacion = (rolDestino) => {

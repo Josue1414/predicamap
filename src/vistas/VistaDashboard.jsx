@@ -23,7 +23,6 @@ import useGestorS13 from '../hooks/modulos/useGestorS13';
 import CelebracionMeta from '../componentes/CelebracionMeta';
 
 import VistaArca from '../componentes/VistaArca';
-import MotorJuego from '../juego/MotorJuego';
 // ★ IMPORTAMOS EL TUTORIAL
 import VistaTutorial from '../componentes/VistaTutorial';
 import VistaCroquis from '../componentes/VistaCroquis';
@@ -519,12 +518,15 @@ export default function VistaDashboard() {
         <VistaArca 
           animalesDesbloqueados={animalesDesbloqueados} 
           alCerrar={() => setMostrandoArca(false)} 
+          alReconectarMapa={reactivarTiempoReal}
         />
       )}
 
       {mostrandoMinijuego && (
-        <MotorJuego 
-          alCerrar={() => setMostrandoMinijuego(false)} 
+        <VistaArca
+          animalesDesbloqueados={animalesDesbloqueados}
+          alCerrar={() => setMostrandoMinijuego(false)}
+          alReconectarMapa={reactivarTiempoReal}
         />
       )}
 
@@ -645,6 +647,7 @@ export default function VistaDashboard() {
       <MenuEdificio 
         edificio={edificioSeleccionado} 
         perfilUsuario={perfilUsuario} 
+        congregacionActiva={congregacionActiva}
         alCerrar={() => setEdificioSeleccionado(null)} 
         alCambiarEstado={cambiarEstadoEdificioTemp} 
         alCambiarDireccion={(nuevaDir) => setEdificioSeleccionado(prev => ({ ...prev, direccion: nuevaDir }))} 

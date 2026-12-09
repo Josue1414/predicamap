@@ -1,9 +1,11 @@
 // src/componentes/menu-lateral/SeccionMiProgreso.jsx
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronRight, AlertCircle, Download, Upload, ChevronLeft, Info, FileText, X } from 'lucide-react';
 import useGestorProgreso from '../../hooks/modulos/useGestorProgreso';
+import { TOTAL_ANIMALES_ARCA } from '../../utilidades/animalitos';
 import VentanaFlotante from '../VentanaFlotante';
+import VentanaDetalleDiaProgreso from './VentanaDetalleDiaProgreso';
 
 const textosMotivacionales = {
   inicio: [
@@ -36,7 +38,8 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
   const {
     metaMensual, metaAnual, registrosDiarios, horasTotalesAño, diasHastaAgosto,
     horasMesActual, estudiosMesActual, horasAcumuladasPrevias,
-    setHorasExactasHoy, agregarMinutosHoy, setEstudiosHoy, actualizarMetas, fechaHoyStr,
+    setHorasExactasHoy, actualizarHorasDia, actualizarDiarioPersonal,
+    agregarMinutosHoy, setEstudiosHoy, actualizarMetas, fechaHoyStr,
     exportarProgreso, importarProgreso, animalesDesbloqueados // ★ EXTRAEMOS LOS ANIMALITOS
   } = useGestorProgreso();
 
@@ -44,6 +47,7 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
   const esPrecursor = perfilUsuario?.rol === 'Precursor' || perfilUsuario?.rol === 'Precursor Especial';
   
   const [mesVisual, setMesVisual] = useState(new Date()); 
+  const [fechaDetalleDia, setFechaDetalleDia] = useState(null);
   const refFileInput = useRef(null);
 
   // ESTADOS PARA EDICIÓN Y GUARDADO
@@ -81,6 +85,7 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
   const estaAbierta = acordeonActivo === 'progreso';
   const cerrarProgreso = () => {
     setMostrarAyudaTiempo(false);
+    setFechaDetalleDia(null);
     alternarAcordeon('progreso');
   };
 
@@ -394,16 +399,31 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
                 {diasCalendario.map((obj, index) => {
                   if (!obj) return <div key={index} className="h-12"></div>; 
                   const esHoy = obj.fechaStr === fechaHoyStr;
-                  const horasEseDia = registrosDiarios[obj.fechaStr]?.horas || 0;
+                  const registroDia = registrosDiarios[obj.fechaStr];
+                  const horasEseDia = registroDia?.horas || 0;
                   const tieneActividad = horasEseDia > 0;
+                  const agendaDia = registroDia?.agenda;
+                  const tieneAgenda = Boolean(
+                    registroDia?.diarioPersonal?.length
+                    || (agendaDia?.tipoVisita && agendaDia.tipoVisita !== 'ninguna')
+                    || agendaDia?.nota?.trim()
+                  );
                   return (
-                    <div key={index} className={`h-12 w-full flex flex-col items-center justify-center rounded-xl transition-colors
+                    <button
+                      key={index}
+                      type="button"
+                      disabled={obj.fechaStr > fechaHoyStr}
+                      onClick={() => setFechaDetalleDia(obj.fechaStr)}
+                      aria-label={`Abrir detalle del ${obj.dia} de ${nombreMesVisual}${tieneAgenda ? ', tiene notas en el diario personal' : ''}`}
+                      title={obj.fechaStr > fechaHoyStr ? 'Aún no puedes registrar días futuros' : 'Ver o editar este día'}
+                      className={`h-12 w-full flex flex-col items-center justify-center rounded-xl transition-colors disabled:cursor-not-allowed disabled:opacity-40
                       ${esHoy ? 'border-2 border-indigo-500 text-indigo-600 dark:text-indigo-400' : ''}
-                      ${tieneActividad ? esPrecursor ? 'bg-amber-100 dark:bg-amber-900/50' : 'bg-indigo-100 dark:bg-indigo-900/50' : 'bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                      ${tieneActividad || tieneAgenda ? esPrecursor ? 'bg-amber-100 dark:bg-amber-900/50' : 'bg-indigo-100 dark:bg-indigo-900/50' : 'bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                     >
                       <span className={`text-xs font-bold ${tieneActividad ? (esPrecursor ? 'text-amber-700 dark:text-amber-400' : 'text-indigo-700 dark:text-indigo-300') : 'text-slate-500'}`}>{obj.dia}</span>
                       {tieneActividad && <span className={`text-[9px] leading-none mt-1 font-bold opacity-80 ${esPrecursor ? 'text-amber-700 dark:text-amber-400' : 'text-indigo-600 dark:text-indigo-400'}`}>{formatearTiempoTexto(horasEseDia)}</span>}
-                    </div>
+                      {tieneAgenda && !tieneActividad && <span aria-hidden="true" className="text-[9px] leading-none mt-1">📝</span>}
+                    </button>
                   );
                 })}
               </div>
@@ -457,30 +477,26 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
                   </div>
                 </details>
 
-                {/* ★ BOTÓN DEL ARCA DE RESCATE (DESHABILITADO POR AHORA) ★ */}
-                {tieneMetaMensual && (
-                  <div className="mt-4 border-t border-slate-200 dark:border-slate-700 pt-5 relative">
-                    {/* Overlay para bloquear clicks y mostrar el texto */}
-                    <div className="absolute inset-0 z-10 flex items-center justify-center pt-4">
-                      <span className="bg-black/80 text-[#ffc677] text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full shadow-lg">
-                        Próximamente
-                      </span>
-                    </div>
-
-                    <button 
-                      disabled // Deshabilita el botón nativamente
-                      className="w-full relative overflow-hidden bg-[#8b5a2b] text-white font-bold py-3 px-4 rounded-xl opacity-40 cursor-not-allowed flex items-center justify-between"
+                {alAbrirArca && (
+                  <div className="mt-4 border-t border-slate-200 dark:border-slate-700 pt-5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        cerrarProgreso();
+                        alAbrirArca();
+                      }}
+                      className="w-full relative overflow-hidden bg-gradient-to-r from-[#8b5a2b] to-[#6b421f] hover:brightness-110 active:scale-[0.99] text-white font-bold py-3 px-4 rounded-xl shadow-md border border-[#b07b48] flex items-center justify-between transition-all"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="text-xl">🚢</span>
-                        <span className="text-sm tracking-wide uppercase font-black">El Arca</span>
+                        <span className="text-xl">⛵</span>
+                        <span className="text-sm tracking-wide uppercase font-black">Entrar al Arca de Noé</span>
                       </div>
-                      <div className="bg-black/30 px-2 py-1 rounded-md text-[10px] flex items-center gap-1.5 font-mono shadow-inner border border-black/20">
-                        <span>? / 12</span>
+                      <div className="bg-black/30 px-2.5 py-1 rounded-md text-[11px] flex items-center gap-1.5 font-mono shadow-inner border border-amber-300/30 text-amber-200">
+                        <span>🐾 {animalesDesbloqueados.length} / {TOTAL_ANIMALES_ARCA}</span>
                       </div>
                     </button>
-                    <p className="text-center text-[9px] text-slate-400 mt-2 font-bold uppercase tracking-wider opacity-60">
-                      Alcanza tu meta mensual para rescatar animales
+                    <p className="text-center text-[10px] text-slate-500 dark:text-slate-400 mt-2 font-bold uppercase tracking-wider">
+                      Entra al Arca para explorar o activar el modo de prueba
                     </p>
                   </div>
                 )}
@@ -509,6 +525,15 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
           </div>
         </div>
       </VentanaFlotante>
+      {estaAbierta && fechaDetalleDia && (
+        <VentanaDetalleDiaProgreso
+          fecha={fechaDetalleDia}
+          registro={registrosDiarios[fechaDetalleDia]}
+          alCerrar={() => setFechaDetalleDia(null)}
+          alGuardarHoras={actualizarHorasDia}
+          alGuardarDiario={actualizarDiarioPersonal}
+        />
+      )}
       {estaAbierta && mostrarAyudaTiempo && createPortal(
         <div
           className="fixed inset-0 z-[6000] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
@@ -537,7 +562,7 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
             <div className="space-y-4 text-base leading-relaxed text-slate-700 dark:text-slate-200">
               <p>Registra cada sesión indicando las horas y los minutos que hiciste. Al guardar, ese tiempo se <strong>suma a lo que ya llevas hoy</strong>.</p>
               <p>Si necesitas corregir el total del día, usa <strong>Editar tiempo guardado de hoy</strong>. Al guardar la corrección, reemplaza el total anterior en lugar de sumarse.</p>
-              <p>Solo puedes editar el día actual. Los días anteriores se conservan en el calendario para consultarlos.</p>
+              <p>Desde el calendario puedes consultar o corregir las horas de cualquier día pasado o actual. También puedes dejar una nota opcional sobre un estudio o revisita.</p>
               <p>Tu progreso se guarda únicamente en este dispositivo.</p>
             </div>
           </section>

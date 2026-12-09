@@ -81,7 +81,7 @@ export default function VistaTutorial({ alCerrar, perfilUsuario }) {
     {
       id: 'progreso',
       titulo: 'Mi Progreso Mensual',
-      descripcion: 'En "Mi Progreso Mensual" registra las horas y minutos de tu actividad; se acumulan en el total del mes y puedes consultarlos en el calendario. Solo tú puedes ver estos datos porque se guardan únicamente en tu dispositivo. Solo puedes corregir las horas del día actual. Usa "Exportar" para guardar un respaldo e "Importar" para recuperarlo si cambias de dispositivo o reinstalas la app.',
+      descripcion: 'En "Mi Progreso Mensual" registra las horas y minutos de tu actividad; se acumulan en el total del mes y puedes consultarlos en el calendario. Al tocar un día pasado o actual puedes corregir sus horas y crear varias notas de estudios o revisitas en tu Diario personal, cada una con su propio color. Estas notas no cuentan para el total de estudios. Solo tú puedes ver estos datos porque se guardan únicamente en tu dispositivo. Usa "Exportar" para guardar un respaldo e "Importar" para recuperarlo si cambias de dispositivo o reinstalas la app.',
       gif: null,
       icono: <Sun size={18} />,
       clasesColor: 'text-amber-500 bg-amber-50 dark:bg-amber-900/20',

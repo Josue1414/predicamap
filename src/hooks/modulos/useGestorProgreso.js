@@ -9,6 +9,21 @@ localforage.config({
   storeName: 'progreso_db'
 });
 
+const COLORES_DIARIO = [
+  'amarillo', 'rosa', 'verde', 'azul', 'lila',
+  'naranja', 'rojo', 'turquesa', 'gris', 'cafe', 'lima'
+];
+const TIPOS_DIARIO = ['estudio', 'revisita', 'nota'];
+
+const esFechaRegistroValida = (fecha) => {
+  if (typeof fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return false;
+  const [año, mes, dia] = fecha.split('-').map(Number);
+  const fechaParseada = new Date(año, mes - 1, dia);
+  return fechaParseada.getFullYear() === año
+    && fechaParseada.getMonth() === mes - 1
+    && fechaParseada.getDate() === dia;
+};
+
 export default function useGestorProgreso() {
   const [datosProgreso, setDatosProgreso] = useState({
     metaMensual: '',
@@ -132,8 +147,8 @@ export default function useGestorProgreso() {
     const horasMes = calcularHorasMesActual();
     const metaMes = parseFloat(datosProgreso.metaMensual);
 
-    // Si tiene meta mensual, ya la cumplió, y tiene menos de 12 animales coleccionados
-    if (metaMes > 0 && horasMes >= metaMes && (datosProgreso.mesesPremiados?.length || 0) < 12) {
+    const limiteAnimales = LISTA_ANIMALES?.length || 16;
+    if (metaMes > 0 && horasMes >= metaMes && (datosProgreso.mesesPremiados?.length || 0) < limiteAnimales) {
       const fecha = new Date();
       // Creamos una firma única para este mes (ej: "2026-8")
       const mesActualClave = `${fecha.getFullYear()}-${fecha.getMonth()}`;
@@ -166,6 +181,64 @@ export default function useGestorProgreso() {
         }
       };
     });
+  };
+
+  const actualizarHorasDia = (fecha, totalHoras) => {
+    const fechaValida = esFechaRegistroValida(fecha);
+    const horasValidas = Number.isFinite(totalHoras) && totalHoras >= 0 && totalHoras <= 24;
+
+    if (!fechaValida || !horasValidas) return false;
+
+    soyElEmisor.current = true;
+    setDatosProgreso(prev => {
+      const registroExistente = prev.registrosDiarios[fecha] || { horas: 0, estudios: 0 };
+      return {
+        ...prev,
+        registrosDiarios: {
+          ...prev.registrosDiarios,
+          [fecha]: {
+            ...registroExistente,
+            horas: Math.round(totalHoras * 60) / 60
+          }
+        }
+      };
+    });
+    return true;
+  };
+
+  const actualizarDiarioPersonal = (fecha, notas) => {
+    if (!esFechaRegistroValida(fecha) || !Array.isArray(notas)) return false;
+
+    const ids = new Set();
+    const notasValidas = notas.every((nota) => {
+      if (!nota || typeof nota.id !== 'string' || ids.has(nota.id)
+        || !TIPOS_DIARIO.includes(nota.tipo)
+        || typeof nota.titulo !== 'string' || nota.titulo.length > 120
+        || typeof nota.texto !== 'string' || nota.texto.length > 2000
+        || !COLORES_DIARIO.includes(nota.color)) {
+        return false;
+      }
+      ids.add(nota.id);
+      return true;
+    });
+
+    if (!notasValidas) return false;
+
+    soyElEmisor.current = true;
+    setDatosProgreso(prev => {
+      const registroExistente = prev.registrosDiarios[fecha] || { horas: 0, estudios: 0 };
+      return {
+        ...prev,
+        registrosDiarios: {
+          ...prev.registrosDiarios,
+          [fecha]: {
+            ...registroExistente,
+            diarioPersonal: notas
+          }
+        }
+      };
+    });
+    return true;
   };
 
   const agregarMinutosHoy = (minutosAdicionales) => {
@@ -260,6 +333,8 @@ export default function useGestorProgreso() {
     diasHastaAgosto: calcularDiasHastaAgosto(),
     mesesRestantes: calcularMesesRestantes(),
     setHorasExactasHoy, 
+    actualizarHorasDia,
+    actualizarDiarioPersonal,
     agregarMinutosHoy,
     setEstudiosHoy,
     actualizarMetas,
