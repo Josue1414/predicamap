@@ -4,6 +4,7 @@ import { X, Users, FlaskConical, RefreshCw, Gamepad2, Hand } from 'lucide-react'
 import { LISTA_ANIMALES } from '../utilidades/animalitos';
 import { PISOS_INFO, SPRITE_SIZE } from '../juego/mapaArca';
 import MotorJuego from '../juego/MotorJuego';
+import VistaTamagotchi from '../juego/tamagotchi/VistaTamagotchi';
 import ControlesMoviles from '../juego/ControlesMoviles';
 import useProgresoTrivia from '../juego/trivia/useProgresoTrivia';
 import ModalTriviaArca from '../juego/trivia/ModalTriviaArca';
@@ -49,6 +50,8 @@ export default function VistaArca({ animalesDesbloqueados = [], alCerrar, alReco
   // Modales
   const [mostrarColeccion, setMostrarColeccion] = useState(false);
   const [mostrarTrivia, setMostrarTrivia] = useState(false);
+  const [mostrarTamagotchi, setMostrarTamagotchi] = useState(false);
+  const [especieTamagotchi, setEspecieTamagotchi] = useState(null);
   const [filtroColeccion, setFiltroColeccion] = useState(0);
   const [mostrarInspector, setMostrarInspector] = useState(false);
   const [inspectorEspecie, setInspectorEspecie] = useState('zorros');
@@ -116,6 +119,12 @@ export default function VistaArca({ animalesDesbloqueados = [], alCerrar, alReco
     motorRef.current?.cerrarDialogoInterno();
   };
 
+  const abrirTamagotchi = (especieId = null) => {
+    setEspecieTamagotchi(especieId);
+    setMostrarTamagotchi(true);
+    cerrarDialogo();
+  };
+
   const elegirTemaCharla = (tema) => {
     setDialogo((prev) => (prev ? { ...prev, texto: tema.respuesta, desdeTema: true } : prev));
     motorRef.current?.reproducirPop?.();
@@ -135,13 +144,14 @@ export default function VistaArca({ animalesDesbloqueados = [], alCerrar, alReco
       if (mostrarInspector) setMostrarInspector(false);
       else if (mostrarTrivia) setMostrarTrivia(false);
       else if (mostrarColeccion) setMostrarColeccion(false);
+      else if (mostrarTamagotchi) setMostrarTamagotchi(false);
       else if (mostrarFamilia) setMostrarFamilia(false);
       else if (dialogo) cerrarDialogo();
       else alCerrar?.();
     };
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
-  }, [mostrarInspector, mostrarTrivia, mostrarColeccion, mostrarFamilia, dialogo, alCerrar]);
+  }, [mostrarInspector, mostrarTrivia, mostrarColeccion, mostrarTamagotchi, mostrarFamilia, dialogo, alCerrar]);
 
   // Animación del Inspector de Sprite Sheet (3x4)
   useEffect(() => {
@@ -319,6 +329,16 @@ export default function VistaArca({ animalesDesbloqueados = [], alCerrar, alReco
 
           <button
             type="button"
+            onClick={() => abrirTamagotchi('pandas')}
+            className="arca-btn-retro rounded-lg px-2 py-1 text-[11px] font-extrabold text-rose-300 flex items-center gap-1"
+            title="Cuidar compañero de cerca"
+          >
+            <span>🐼</span>
+            <span className="hidden sm:inline">Cuidar</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setMostrandoBienvenida(true)}
             className="arca-btn-retro rounded-lg px-2 py-1 text-[11px] font-bold text-amber-200"
             title="Paquete offline e información"
@@ -339,7 +359,7 @@ export default function VistaArca({ animalesDesbloqueados = [], alCerrar, alReco
               personajeInicial={esBetaAnticipada ? 'esposa_noe' : 'noe'}
               incluirNoeNpc={esBetaAnticipada}
               familiaresVisiblesIds={familiaresVisiblesIds}
-              modalBloqueante={mostrarColeccion || mostrarInspector || mostrarTrivia}
+              modalBloqueante={mostrarColeccion || mostrarInspector || mostrarTrivia || mostrarTamagotchi}
               alCambiarPiso={setPisoActual}
               alCambiarZoom={setLabelZoom}
               alCambiarCarga={setCargaNoe}
@@ -465,6 +485,10 @@ export default function VistaArca({ animalesDesbloqueados = [], alCerrar, alReco
               alCerrar={cerrarDialogo}
               alElegirTema={elegirTemaCharla}
               alCambiarPersonaje={cambiarAPersonaje}
+              alCuidarDeCerca={(d) => {
+                const esp = LISTA_ANIMALES.find((a) => a.nombre === d.titulo);
+                if (esp) abrirTamagotchi(esp.id);
+              }}
             />
           </div>
         </div>
@@ -615,6 +639,16 @@ export default function VistaArca({ animalesDesbloqueados = [], alCerrar, alReco
           alDesbloquearRecompensa={(rec) => {
             mostrarToastTemp(`🎉 ¡${rec.titulo} llegó al Piso 3!`);
           }}
+        />
+      )}
+      {mostrarTamagotchi && (
+        <VistaTamagotchi
+          especieInicialId={especieTamagotchi}
+          desbloqueadosIds={desbloqueadosActivos}
+          metasRealesCount={animalesDesbloqueados.length}
+          progresoTrivia={progresoTrivia}
+          audioActivo={audioActivo}
+          alCerrar={() => setMostrarTamagotchi(false)}
         />
       )}
     </div>

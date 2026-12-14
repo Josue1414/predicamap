@@ -2,14 +2,18 @@
 import { LISTA_ANIMALES } from '../utilidades/animalitos';
 import {
   WORLD_W, WORLD_H, ESCALERAS_POR_PISO, HABITACIONES_PISO_3,
-  MESA_COMEDOR, MESA_BITACORA, VENTANAL_PISO_3, PROPS_POR_PISO,
-  obtenerCorralAnimal
+  MESA_COMEDOR, MESA_BITACORA, PROPS_POR_PISO, obtenerCorralAnimal
 } from './mapaArca';
 import {
   px, sombraOval, dibujarSpriteAnimal, obtenerFondoPNGPiso,
   dibujarLupislupis, dibujarSpriteNoe, dibujarFamiliar
 } from './cargadorSprites';
 import { obtenerSheetNormalizado } from './sprites/props';
+import {
+  obtenerAtmosferaArca,
+  dibujarVentanasYTragaluces,
+  dibujarAtmosferaYIluminacion
+} from './atmosferaArca';
 
 function dibujarMueblePNG(ctx, mueble, x, y, w = mueble?.w, h = mueble?.h, frame = 0) {
   if (!mueble?.entrada?.lista || mueble.entrada.error) return false;
@@ -99,8 +103,9 @@ function dibujarMueblesHabitacion(ctx, hab, tiempo, props) {
   const b = hab.baul;
   px(ctx, b.x, b.y, b.w, b.h, '#24140a');
   px(ctx, b.x + 2, b.y + 2, b.w - 4, b.h - 4, '#784824');
-  px(ctx, b.x + 2, b.y + 12, b.w - 4, 3, '#f59e0b');
-  px(ctx, b.x + b.w / 2 - 4, b.y + 10, 8, 7, '#fde047');
+  // Amarre de madera/cuero en lugar de herraje metálico
+  px(ctx, b.x + 2, b.y + 12, b.w - 4, 3, '#b88346');
+  px(ctx, b.x + b.w / 2 - 4, b.y + 10, 8, 7, '#d9a45b');
 
   ctx.fillStyle = 'rgba(254, 243, 199, 0.85)';
   ctx.font = 'bold 9px monospace';
@@ -125,8 +130,9 @@ function dibujarMesaComedor(ctx, props) {
   px(ctx, m.x + 176, m.y + 32, 12, 12, '#22c55e');
 }
 
-function dibujarEscaleras(ctx, pisoActual, tiempo) {
+function dibujarEscaleras(ctx, pisoActual, tiempo, enCamara) {
   ESCALERAS_POR_PISO[pisoActual].forEach((e) => {
+    if (!enCamara(e.x, e.y - 16, e.w, e.h + 24)) return;
     px(ctx, e.x, e.y, e.w, e.h, '#21120a');
     px(ctx, e.x + 3, e.y + 2, e.w - 6, e.h - 4, '#59361e');
     for (let sy = e.y + 4; sy < e.y + e.h - 4; sy += 7) {
@@ -138,48 +144,6 @@ function dibujarEscaleras(ctx, pisoActual, tiempo) {
     ctx.textAlign = 'center';
     ctx.fillText(e.label, e.x + e.w / 2, e.y - 8 + floatY);
   });
-}
-
-function dibujarVentanalPiso3(ctx, estado, cantidadDesbloqueados) {
-  if (estado.pisoActual !== 3) return;
-  const v = VENTANAL_PISO_3;
-  const hayArcoiris = cantidadDesbloqueados >= 10;
-
-  px(ctx, v.x - 6, v.y - 4, v.w + 12, v.h + 8, '#1f1108');
-  px(ctx, v.x - 4, v.y - 2, v.w + 8, v.h + 4, '#7d4f2a');
-  px(ctx, v.x, v.y, v.w, v.h, hayArcoiris ? '#38bdf8' : '#334155');
-
-  if (hayArcoiris) {
-    ['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7'].forEach((col, i) => {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(v.x + v.w / 2, v.y + v.h + 18, 92 - i * 4, Math.PI, 0);
-      ctx.stroke();
-    });
-  } else {
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
-    for (let i = 0; i < 28; i++) {
-      const rx = v.x + ((i * 29 + Math.floor(estado.tiempo * 40)) % (v.w - 6));
-      const ry = v.y + ((i * 19 + Math.floor(estado.tiempo * 110)) % (v.h - 10));
-      ctx.fillRect(rx, ry, 2, 7);
-    }
-  }
-  for (let bx = v.x + 84; bx < v.x + v.w; bx += 84) px(ctx, bx, v.y, 4, v.h, '#4a2c16');
-  px(ctx, v.x, v.y + 34, v.w, 3, '#4a2c16');
-
-  if (estado.palomaEvento.activo) {
-    const t = estado.palomaEvento.t;
-    const ida = t < 2.2;
-    const p = ida ? (t / 2.2) : ((t - 2.2) / 2.2);
-    const pxPos = ida ? v.x + v.w / 2 + Math.sin(p * Math.PI) * 70 : v.x + v.w / 2 - Math.sin(p * Math.PI) * 50;
-    const pyPos = ida ? v.y + v.h - p * 60 : v.y + 12 + p * 56;
-    const wing = Math.sin(estado.tiempo * 22) > 0 ? -4 : 3;
-    px(ctx, pxPos - 5, pyPos, 10, 6, '#ffffff');
-    px(ctx, pxPos - 8, pyPos + wing, 7, 3, '#e2e8f0');
-    px(ctx, pxPos + 2, pyPos + wing, 7, 3, '#e2e8f0');
-    if (!ida) px(ctx, pxPos + 4, pyPos + 4, 7, 2, '#22c55e');
-  }
 }
 
 function dibujarMesaBitacora(ctx) {
@@ -201,6 +165,8 @@ function dibujarCercaHorizontal(ctx, x, y, w, conPuerta = false) {
   for (let pxX = x; pxX <= x + w - 8; pxX += 28) {
     px(ctx, pxX, y - 18, 8, 20, '#26150a');
     px(ctx, pxX + 1, y - 17, 6, 18, '#9c653b');
+    // Amarre de fibra/cuerda en el poste (sin metal)
+    px(ctx, pxX + 1, y - 13, 6, 1, '#c99b5b');
   }
   if (conPuerta) {
     const gx = x + w / 2 - 18;
@@ -271,33 +237,61 @@ export function renderizarEscenaArca({
   const cx = Math.round(estado.camX);
   const cy = Math.round(estado.camY);
 
+  // Margen de cámara para culling (evita dibujar lo que está fuera de pantalla)
+  const margen = 96;
+  const viewMinX = cx - margen;
+  const viewMaxX = cx + zoom.viewW + margen;
+  const viewMinY = cy - margen;
+  const viewMaxY = cy + zoom.viewH + margen;
+  const enCamara = (x, y, w = 64, h = 64) => (
+    x + w >= viewMinX && x <= viewMaxX && y + h >= viewMinY && y <= viewMaxY
+  );
+
+  const atm = obtenerAtmosferaArca(estado.tiempo, desbloqueadosSet.size);
+
   ctx.save();
   ctx.translate(-cx, -cy);
 
+  // Capa 1 (Estática): copia solo el recorte visible del piso offscreen (ahorro fuerte de CPU/GPU)
   const fondoPNG = obtenerFondoPNGPiso(estado.pisoActual);
-  if (fondoPNG) ctx.drawImage(fondoPNG, 0, 0, WORLD_W, WORLD_H);
-  else ctx.drawImage(assets.fondos[estado.pisoActual], 0, 0);
+  const sx = Math.max(0, Math.min(WORLD_W - 1, cx));
+  const sy = Math.max(0, Math.min(WORLD_H - 1, cy));
+  const sw = Math.min(zoom.viewW, WORLD_W - sx);
+  const sh = Math.min(zoom.viewH, WORLD_H - sy);
 
-  dibujarVentanalPiso3(ctx, estado, desbloqueadosSet.size);
-  dibujarEscaleras(ctx, estado.pisoActual, estado.tiempo);
+  if (fondoPNG) {
+    const rx = fondoPNG.width / WORLD_W;
+    const ry = fondoPNG.height / WORLD_H;
+    ctx.drawImage(fondoPNG, sx * rx, sy * ry, sw * rx, sh * ry, sx, sy, sw, sh);
+  } else {
+    ctx.drawImage(assets.fondos[estado.pisoActual], sx, sy, sw, sh, sx, sy, sw, sh);
+  }
+
+  // Ventanas, tragaluces con lluvia/noche y llamas de pared
+  dibujarVentanasYTragaluces(ctx, estado, atm, viewMinX, viewMaxX);
+  dibujarEscaleras(ctx, estado.pisoActual, estado.tiempo, enCamara);
 
   if (noah.ruta && noah.ruta.length > 0) {
     const destino = noah.ruta[noah.ruta.length - 1];
-    const pulso = 6 + Math.sin(estado.tiempo * 8) * 2;
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(destino.x + 12, destino.y + 24, pulso + 4, pulso * 0.55 + 2, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    if (enCamara(destino.x, destino.y, 24, 30)) {
+      const pulso = 6 + Math.sin(estado.tiempo * 8) * 2;
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(destino.x + 12, destino.y + 24, pulso + 4, pulso * 0.55 + 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
   const renderables = [];
   const troughFrame = Math.floor(estado.tiempo * 2.5) % 2;
   const frameBebedero = Math.floor(estado.tiempo * 4);
 
-  // Corrales y animales del piso actual (P1, P2 y ala derecha de P3)
+  // Capa 2 (Dinámica): Corrales visibles en cámara
   LISTA_ANIMALES.filter((a) => a.piso === estado.pisoActual).forEach((animal) => {
     const r = obtenerCorralAnimal(animal);
+    if (!enCamara(r.x, r.y - 20, r.w, r.h + 24)) return;
+
     const activo = desbloqueadosSet.has(animal.id);
     const esObjetivo = estado.objetivoInteraccion?.tipo === 'corral'
       && estado.objetivoInteraccion.data?.id === animal.id;
@@ -318,13 +312,7 @@ export function renderizarEscenaArca({
       draw: () => {
         const bebedero = assets.props.muebles.bebedero;
         if (!dibujarMueblePNG(
-          ctx,
-          bebedero,
-          r.x + r.w - 98,
-          r.y + 34,
-          bebedero.w,
-          bebedero.h,
-          frameBebedero
+          ctx, bebedero, r.x + r.w - 98, r.y + 34, bebedero.w, bebedero.h, frameBebedero
         )) {
           ctx.drawImage(assets.props.trough_frames[troughFrame], r.x + r.w - 86, r.y + 34);
         }
@@ -363,6 +351,8 @@ export function renderizarEscenaArca({
 
   instanciasAnimales.forEach((inst) => {
     if (inst.piso !== estado.pisoActual || !desbloqueadosSet.has(inst.especieId)) return;
+    if (!enCamara(inst.x - 40, inst.y - 60, 80, 90)) return;
+
     const especie = LISTA_ANIMALES.find((a) => a.id === inst.especieId);
     renderables.push({
       sortY: inst.y + 20,
@@ -407,19 +397,25 @@ export function renderizarEscenaArca({
 
   if (estado.pisoActual === 3) {
     HABITACIONES_PISO_3.forEach((hab) => {
+      if (!enCamara(hab.x, hab.y, hab.w, hab.h)) return;
       renderables.push({ sortY: hab.y + 14, draw: () => dibujarHabitacionParedes(ctx, hab, true) });
       renderables.push({ sortY: hab.y + 100, draw: () => dibujarMueblesHabitacion(ctx, hab, estado.tiempo, assets.props) });
       renderables.push({ sortY: hab.y + hab.h, draw: () => dibujarHabitacionParedes(ctx, hab, false) });
     });
-    renderables.push({ sortY: MESA_COMEDOR.y + MESA_COMEDOR.h, draw: () => dibujarMesaComedor(ctx, assets.props) });
-    renderables.push({ sortY: MESA_BITACORA.y + MESA_BITACORA.h, draw: () => dibujarMesaBitacora(ctx) });
+    if (enCamara(MESA_COMEDOR.x, MESA_COMEDOR.y - 24, MESA_COMEDOR.w, MESA_COMEDOR.h + 44)) {
+      renderables.push({ sortY: MESA_COMEDOR.y + MESA_COMEDOR.h, draw: () => dibujarMesaComedor(ctx, assets.props) });
+    }
+    if (enCamara(MESA_BITACORA.x, MESA_BITACORA.y, MESA_BITACORA.w, MESA_BITACORA.h)) {
+      renderables.push({ sortY: MESA_BITACORA.y + MESA_BITACORA.h, draw: () => dibujarMesaBitacora(ctx) });
+    }
   }
 
   familiares.filter((f) => f.piso === estado.pisoActual).forEach((npc) => {
+    if (!enCamara(npc.x - 24, npc.y - 40, 72, 80)) return;
     renderables.push({ sortY: npc.y + 30, draw: () => dibujarFamiliar(ctx, npc, estado.tiempo) });
   });
 
-  if (lupislupis && lupislupis.piso === estado.pisoActual) {
+  if (lupislupis && lupislupis.piso === estado.pisoActual && enCamara(lupislupis.x - 24, lupislupis.y - 36, 72, 72)) {
     renderables.push({
       sortY: lupislupis.y + 28,
       draw: () => dibujarLupislupis(ctx, lupislupis, estado.tiempo)
@@ -432,15 +428,19 @@ export function renderizarEscenaArca({
       : p.tipo === 'jar_small' ? assets.props.muebles.anforaPequena
       : null;
     const imgPNG = mueble?.entrada?.lista && !mueble.entrada.error ? mueble.entrada.img : null;
-    const img = imgPNG || (p.tipo === 'trough' ? assets.props.trough_frames[troughFrame]
-      : p.tipo === 'water_station' ? assets.props.water_station_frames[troughFrame]
-      : assets.props[p.tipo].canvas);
     const h = p.tipo === 'trough' ? 20 : (p.tipo === 'water_station' ? 28 : assets.props[p.tipo].h);
     const w = mueble ? mueble.w
       : p.tipo === 'trough' ? 34
       : p.tipo === 'water_station' ? 42
       : assets.props[p.tipo].w;
     const drawH = mueble ? mueble.h : h;
+
+    if (!enCamara(p.x, p.y, w, drawH)) return;
+
+    const img = imgPNG || (p.tipo === 'trough' ? assets.props.trough_frames[troughFrame]
+      : p.tipo === 'water_station' ? assets.props.water_station_frames[troughFrame]
+      : assets.props[p.tipo].canvas);
+
     renderables.push({
       sortY: p.y + drawH,
       draw: () => {
@@ -473,6 +473,7 @@ export function renderizarEscenaArca({
   renderables.forEach((item) => item.draw());
 
   estado.particulas.forEach((p) => {
+    if (!enCamara(p.x, p.y, 10, 10)) return;
     const x = Math.round(p.x);
     const y = Math.round(p.y);
     if (p.esBrillo) {
@@ -486,6 +487,9 @@ export function renderizarEscenaArca({
       px(ctx, x + 2, y + 4, 3, 1, '#e11d48');
     }
   });
+
+  // Capa 3 (Iluminación y atmósfera): haces de luz, atardecer/noche y halos de lámparas
+  dibujarAtmosferaYIluminacion(ctx, estado, atm, cx, cy, zoom.viewW, zoom.viewH);
 
   ctx.restore();
   dibujarMinimapa(ctx, zoom.viewW, zoom.viewH, estado, noah, desbloqueadosSet, familiares, lupislupis);

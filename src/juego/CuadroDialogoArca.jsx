@@ -27,7 +27,7 @@ function dividirEnPaginas(texto, maxChars = 105) {
 }
 
 const CuadroDialogoArca = forwardRef(function CuadroDialogoArca(
-  { dialogo, alCerrar, alElegirTema, alCambiarPersonaje },
+  { dialogo, alCerrar, alElegirTema, alCambiarPersonaje, alCuidarDeCerca },
   ref
 ) {
   const [paginaIdx, setPaginaIdx] = useState(0);
@@ -166,6 +166,16 @@ const CuadroDialogoArca = forwardRef(function CuadroDialogoArca(
         >
           ◀ Atrás
         </button>
+
+        {dialogo.badge === 'Pareja desbloqueada' && alCuidarDeCerca && (
+          <button
+            type="button"
+            onClick={() => alCuidarDeCerca(dialogo)}
+            className="arca-btn-retro arca-btn-emerald rounded-md px-2 py-0.5 text-[10px] font-extrabold"
+          >
+            💛 Cuidar de cerca
+          </button>
+        )}
 
         <span className="text-[9px] text-amber-200/55 hidden sm:inline">
           {esUltima ? 'Toca para cerrar' : 'Toca para continuar'}

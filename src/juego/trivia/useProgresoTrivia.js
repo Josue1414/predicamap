@@ -89,11 +89,26 @@ export default function useProgresoTrivia() {
     .filter((r) => r.tipo === 'animal' && progreso.recompensasIds.includes(r.id))
     .map((r) => r.animalId);
 
+  const agregarHojasOlivo = useCallback((cantidad) => {
+    if (!cantidad || cantidad <= 0) return;
+    guardar((prev) => ({ ...prev, hojasOlivo: prev.hojasOlivo + cantidad }));
+  }, [guardar]);
+
+  const gastarHojasOlivo = useCallback((cantidad) => {
+    if (!cantidad || cantidad <= 0 || progreso.hojasOlivo < cantidad) return false;
+    guardar((prev) => (
+      prev.hojasOlivo < cantidad ? prev : { ...prev, hojasOlivo: prev.hojasOlivo - cantidad }
+    ));
+    return true;
+  }, [guardar, progreso.hojasOlivo]);
+
   return {
     ...progreso,
     cargado,
     animalesDesbloqueadosPorTrivia,
     registrarRespuesta,
-    canjearRecompensa
+    canjearRecompensa,
+    agregarHojasOlivo,
+    gastarHojasOlivo
   };
 }

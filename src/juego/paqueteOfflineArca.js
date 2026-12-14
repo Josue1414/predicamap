@@ -3,6 +3,7 @@ import {
   LISTA_ANIMALES, FONDOS_PISOS_PNG, SPRITES_NOE,
   SPRITES_LUPISLUPIS, SPRITES_FAMILIA
 } from '../utilidades/animalitos';
+import { CATALOGO_SPRITES_TAMAGOTCHI } from './tamagotchi/catalogoTamagotchi';
 
 export const CACHE_SPRITES_ARCA = 'arca-sprites-v1';
 
@@ -32,6 +33,9 @@ export function obtenerUrlsPaqueteArca() {
   Object.values(SPRITES_LUPISLUPIS?.acciones || {}).forEach(agregar);
   Object.values(SPRITES_FAMILIA || {}).forEach((fam) => {
     Object.values(fam?.acciones || {}).forEach(agregar);
+  });
+  Object.values(CATALOGO_SPRITES_TAMAGOTCHI || {}).forEach((cfg) => {
+    Object.values(cfg.hojas || {}).forEach((h) => agregar(h.url));
   });
 
   LISTA_ANIMALES.forEach((esp) => {

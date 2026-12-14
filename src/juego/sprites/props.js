@@ -109,7 +109,9 @@ export function generarPropsSprites() {
     sombraOval(g, 11, 25, 10, 3);
     px(g, 3, 2, 16, 23, '#21120a'); px(g, 4, 3, 14, 4, '#a66d42');
     px(g, 3, 7, 16, 16, '#7d4a26'); px(g, 4, 7, 4, 16, '#995e33');
-    px(g, 2, 9, 18, 2, '#475569'); px(g, 2, 18, 18, 2, '#475569');
+    // Aros de cuerda trenzada y madera (sin metal)
+    px(g, 2, 9, 18, 3, '#4a2b14'); px(g, 3, 10, 16, 1, '#c99b5b');
+    px(g, 2, 18, 18, 3, '#4a2b14'); px(g, 3, 19, 16, 1, '#c99b5b');
     S.barrel = { canvas: c, w: 22, h: 28, colH: 12 };
   }
   {
@@ -129,7 +131,10 @@ export function generarPropsSprites() {
     const { canvas: c, ctx: g } = crearOffscreen(18, 20);
     sombraOval(g, 9, 17, 7, 2.5);
     px(g, 3, 6, 12, 11, '#21120a'); px(g, 4, 7, 10, 9, '#8c562c');
-    px(g, 5, 6, 8, 2, '#38bdf8'); px(g, 5, 2, 8, 1, '#94a3b8');
+    px(g, 5, 6, 8, 2, '#38bdf8');
+    // Asa de cuerda trenzada y amarre de fibra (sin metal)
+    px(g, 5, 2, 8, 2, '#4a2b14'); px(g, 6, 2, 6, 1, '#d4a76a');
+    px(g, 4, 12, 10, 1, '#523018');
     S.bucket = { canvas: c, w: 18, h: 20, colH: 8 };
   }
   {
