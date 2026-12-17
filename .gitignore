@@ -1,47 +1,23 @@
-Dependencias de Node (pesadas, se reconstruyen con npm install)
-
+# Dependencias y compilación
 node_modules/
-/dist
-/build
-supabase
-_backup_sprites/
-Archivos de configuración local y variables de entorno secretas (¡MUY IMPORTANTE!)
+dist/
+dist-ssr/
+build/
+.vite/
+.eslintcache
 
+# Respaldos y carpetas locales
+_backup_sprites/
+supabase
+
+# Variables de entorno y configuración local
 .env
 .env.local
-.env.development.local
-.env.test.local
-.env.production.local
-
-Archivos temporales de compilación y logs
-
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-.eslintcache
-.vite
-
-Archivos específicos del sistema operativo (Mac/Windows)
-
-.DS_Store
-Thumbs.db
-
-Configuración personal de editores (opcional)
-
-.vscode/
-.idea/
-*.suo
-.ntvs
-*.njsproj
-*.sln
-*.sw?
-
-
-
+.env.*.local
+*.local
 
 # Logs
-logs
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -49,16 +25,14 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# Sistema operativo
+.DS_Store
+Thumbs.db
 
-# Editor directories and files
+# Editores
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+.idea/
 *.suo
 *.ntvs*
 *.njsproj

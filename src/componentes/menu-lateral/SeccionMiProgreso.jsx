@@ -477,7 +477,7 @@ export default function SeccionMiProgreso({ perfilUsuario, acordeonActivo, alter
                   </div>
                 </details>
 
-                {alAbrirArca && (
+                {alAbrirArca && tieneMetaMensual && (
                   <div className="mt-4 border-t border-slate-200 dark:border-slate-700 pt-5">
                     <button
                       type="button"

@@ -34,6 +34,9 @@ function crearMascotaInicial(especieId, nombre) {
     energia: 90,
     vinculoXp: 0,
     manjares: 1,
+    comidaPlato: 100,
+    aguaPlato: 100,
+    comidaManjar: false,
     regalos: [],
     insigniasMeta: [],
     ultimoTesoroFecha: null,
@@ -60,15 +63,29 @@ function aplicarPasoTiempo(mascota, ahora) {
   }
 
   const horas = Math.max(0, (ahora - (mascota.ultimoUpdate || ahora)) / MS_HORA);
-  if (horas < 0.02) return mascota;
+  if (horas < 0.25) return mascota;
 
-  const hambre = clamp(mascota.hambre - horas * 2.1);
-  const sed = clamp(mascota.sed - horas * 2.7);
-  const higiene = clamp(mascota.higiene - horas * 1.5);
-  const alegria = clamp(mascota.alegria - horas * 1.9);
+  const factorSueno = mascota.durmiendo ? 0.55 : 1;
+  const hambre = clamp(mascota.hambre - horas * 2.1 * factorSueno);
+  const sed = clamp(mascota.sed - horas * 2.7 * factorSueno);
+  const higiene = clamp(mascota.higiene - horas * 1.5 * factorSueno);
+  const descuidado = hambre <= 30 || sed <= 30 || higiene <= 30;
+  const alegria = clamp(mascota.alegria - horas * (descuidado ? 3.8 : 1.9));
+  const tasaEnergiaDormir = mascota.arropado ? 22 : 14;
   const energia = mascota.durmiendo
-    ? clamp(mascota.energia + horas * 14)
+    ? clamp(mascota.energia + horas * tasaEnergiaDormir)
     : clamp(mascota.energia - horas * 1.6);
+
+  let comidaPlato = mascota.comidaPlato ?? 100;
+  let aguaPlato = mascota.aguaPlato ?? 100;
+  let comidaManjar = Boolean(mascota.comidaManjar);
+  if (comidaPlato > 0) {
+    comidaPlato = clamp(comidaPlato - horas * 5.5);
+    if (comidaPlato === 0) comidaManjar = false;
+  }
+  if (aguaPlato > 0) {
+    aguaPlato = clamp(aguaPlato - horas * 6.5);
+  }
 
   const critico = hambre === 0 && sed === 0 && alegria === 0;
   let enCeroDesde = mascota.enCeroDesde;
@@ -84,12 +101,13 @@ function aplicarPasoTiempo(mascota, ahora) {
     enCeroDesde = null;
   }
 
-  const sigueDurmiendo = energia >= 100 ? false : mascota.durmiendo;
+  const despertoSolo = mascota.durmiendo && energia >= 100;
+  const sigueDurmiendo = despertoSolo ? false : mascota.durmiendo;
 
   return {
     ...mascota,
-    hambre,
-    sed,
+    hambre: despertoSolo ? clamp(hambre - 2) : hambre,
+    sed: despertoSolo ? clamp(sed - 3) : sed,
     higiene,
     alegria,
     energia,
@@ -97,6 +115,9 @@ function aplicarPasoTiempo(mascota, ahora) {
     arropado: sigueDurmiendo ? Boolean(mascota.arropado) : false,
     enCeroDesde,
     descansoHasta,
+    comidaPlato,
+    aguaPlato,
+    comidaManjar,
     ultimoUpdate: ahora
   };
 }
@@ -155,15 +176,49 @@ export default function useEstadoTamagotchi(metasRealesCount = 0) {
       const ahora = Date.now();
       persistir((prev) => {
         if (!prev.activoId || !prev.mascotas[prev.activoId]) return prev;
+        const m = prev.mascotas[prev.activoId];
+        let actualizada = aplicarPasoTiempo(m, ahora);
+
+        if (actualizada.durmiendo && !actualizada.descansoHasta) {
+          const ganancia = actualizada.arropado ? 4 : 2;
+          const nuevaEnergia = clamp(actualizada.energia + ganancia);
+          const desperto = actualizada.energia < 100 && nuevaEnergia >= 100;
+          actualizada = {
+            ...actualizada,
+            energia: nuevaEnergia,
+            durmiendo: !desperto,
+            arropado: desperto ? false : actualizada.arropado,
+            hambre: desperto ? clamp(actualizada.hambre - 2) : actualizada.hambre,
+            sed: desperto ? clamp(actualizada.sed - 3) : actualizada.sed,
+            ultimoUpdate: ahora
+          };
+        }
+
+        if (!actualizada.durmiendo && !actualizada.descansoHasta) {
+          const comActual = actualizada.comidaPlato ?? 100;
+          const aguaActual = actualizada.aguaPlato ?? 100;
+          if (comActual > 0 || aguaActual > 0) {
+            const nuevaCom = comActual > 0 ? clamp(comActual - 1) : 0;
+            const nuevaAgua = aguaActual > 0 ? clamp(aguaActual - 1) : 0;
+            actualizada = {
+              ...actualizada,
+              comidaPlato: nuevaCom,
+              comidaManjar: nuevaCom > 0 ? Boolean(actualizada.comidaManjar) : false,
+              aguaPlato: nuevaAgua,
+              hambre: comActual > 0 && actualizada.hambre < 95 ? clamp(actualizada.hambre + 1) : actualizada.hambre,
+              sed: aguaActual > 0 && actualizada.sed < 95 ? clamp(actualizada.sed + 1) : actualizada.sed,
+              ultimoUpdate: ahora
+            };
+          }
+        }
+
+        if (actualizada === m) return prev;
         return {
           ...prev,
-          mascotas: {
-            ...prev.mascotas,
-            [prev.activoId]: aplicarPasoTiempo(prev.mascotas[prev.activoId], ahora)
-          }
+          mascotas: { ...prev.mascotas, [prev.activoId]: actualizada }
         };
       });
-    }, 60000);
+    }, 15000);
     return () => clearInterval(id);
   }, [persistir]);
 
@@ -221,6 +276,8 @@ export default function useEstadoTamagotchi(metasRealesCount = 0) {
 
     if (usarManjar) {
       sig.manjares = Math.max(0, (sig.manjares || 0) - 1);
+      sig.comidaPlato = 100;
+      sig.comidaManjar = true;
       sig.hambre = 100;
       sig.sed = 100;
       sig.alegria = 100;
@@ -229,18 +286,46 @@ export default function useEstadoTamagotchi(metasRealesCount = 0) {
       sig.arropado = false;
       xpGanado = 25;
       msg = `✨ ¡A ${sig.nombre} le fascinó su manjar especial!`;
+    } else if (accionId === 'dejar_comida') {
+      sig.comidaPlato = 100;
+      sig.comidaManjar = false;
+      xpGanado = 5;
+      msg = `🧺 Dejaste alimento fresco en el comedero para ${sig.nombre}.`;
+    } else if (accionId === 'dejar_agua') {
+      sig.aguaPlato = 100;
+      xpGanado = 5;
+      msg = `🪣 Llenaste el bebedero con agua limpia para ${sig.nombre}.`;
     } else if (accionId === 'comer') {
+      const nivelActual = sig.comidaPlato ?? 100;
+      if (nivelActual <= 0) {
+        return { ok: false, msg: `🥣 El comedero está vacío. Usa "Dejar comida" primero.` };
+      }
+      sig.comidaPlato = clamp(nivelActual - 25);
+      if (sig.comidaPlato === 0) sig.comidaManjar = false;
       sig.hambre = clamp(sig.hambre + 30);
+      sig.energia = clamp(sig.energia + 3);
+      sig.sed = clamp(sig.sed - 3);
+      sig.higiene = clamp(sig.higiene - 2);
       sig.alegria = clamp(sig.alegria + 6);
       sig.durmiendo = false;
       sig.arropado = false;
-      msg = `🎋 ${sig.nombre} saborea su alimento fresco.`;
+      msg = `🎋 ${sig.nombre} saborea su alimento fresco (${sig.comidaPlato}% restante).`;
     } else if (accionId === 'beber') {
+      const nivelActual = sig.aguaPlato ?? 100;
+      if (nivelActual <= 0) {
+        return { ok: false, msg: `🪣 El bebedero está vacío. Usa "Dejar agua" primero.` };
+      }
+      const teniaSed = sig.sed < 80;
+      sig.aguaPlato = clamp(nivelActual - 25);
       sig.sed = clamp(sig.sed + 35);
+      if (teniaSed) sig.energia = clamp(sig.energia + 3);
       sig.durmiendo = false;
       sig.arropado = false;
-      msg = `💧 ${sig.nombre} bebe agua limpia de su bebedero.`;
+      msg = `💧 ${sig.nombre} bebe agua fresca (${sig.aguaPlato}% restante).`;
     } else if (accionId === 'banar') {
+      if (sig.higiene >= 95) {
+        return { ok: false, msg: `✨ ${sig.nombre} ya está limpiecito (${sig.higiene}%), no necesita baño todavía.` };
+      }
       sig.higiene = clamp(sig.higiene + 20);
       sig.alegria = clamp(sig.alegria + 5);
       sig.durmiendo = false;
@@ -249,13 +334,9 @@ export default function useEstadoTamagotchi(metasRealesCount = 0) {
       msg = `🫧 ${sig.nombre} disfruta su baño. ¡Frota sobre él para ayudarle a terminar más rápido!`;
     } else if (accionId === 'jugar') {
       if (sig.energia < 15) return { ok: false, msg: `${sig.nombre} tiene sueño. Déjalo descansar primero.` };
-      sig.alegria = clamp(sig.alegria + 20);
-      sig.energia = clamp(sig.energia - 10);
-      sig.higiene = clamp(sig.higiene - 6);
-      sig.hambre = clamp(sig.hambre - 5);
       sig.durmiendo = false;
       sig.arropado = false;
-      xpGanado = 10;
+      xpGanado = 0;
       msg = `🪢 ¡Qué divertido juego con la pelota de cuerda!`;
     } else if (accionId === 'feliz') {
       sig.alegria = clamp(sig.alegria + 18);
@@ -264,41 +345,54 @@ export default function useEstadoTamagotchi(metasRealesCount = 0) {
       xpGanado = 12;
       msg = `💛 ${sig.nombre} ronronea feliz con tus caricias.`;
     } else if (accionId === 'arropar') {
-      sig.alegria = clamp(sig.alegria + (hayLluvia || esNoche ? 22 : 12));
-      sig.energia = clamp(sig.energia + 22);
-      // Si ya dormía sobre el heno, se queda arropado hasta despertar
+      if (sig.durmiendo && sig.arropado) {
+        return { ok: false, msg: `🧣 ${sig.nombre} ya está bien arropado en su heno.` };
+      }
+      sig.alegria = hayLluvia ? 100 : clamp(sig.alegria + (esNoche ? 20 : 12));
+      sig.energia = clamp(sig.energia + (sig.durmiendo ? 5 : 6));
       sig.arropado = Boolean(sig.durmiendo);
-      xpGanado = hayLluvia || esNoche ? 16 : 10;
-      msg = sig.durmiendo
-        ? `🧣 ${sig.nombre} quedó bien arropado en su heno hasta despertar.`
-        : (hayLluvia || esNoche
-          ? `🧣 ${sig.nombre} se siente seguro y calientito con su manta.`
-          : `🧣 Arropaste con cariño a ${sig.nombre}.`);
+      xpGanado = hayLluvia ? 24 : (esNoche ? 14 : 8);
+      msg = hayLluvia
+        ? `⛈️🧣 ¡Doble vínculo! La manta calmó a ${sig.nombre} durante la tormenta.`
+        : sig.durmiendo
+          ? `🧣 ${sig.nombre} quedó arropado en su heno y recuperará energía más rápido.`
+          : (esNoche
+            ? `🧣 ${sig.nombre} se siente seguro y calientito con su manta.`
+            : `🧣 Arropaste con cariño a ${sig.nombre}.`);
     } else if (accionId === 'dormir') {
       sig.durmiendo = !sig.durmiendo;
-      if (!sig.durmiendo) sig.arropado = false;
+      if (!sig.durmiendo) {
+        sig.arropado = false;
+        sig.hambre = clamp(sig.hambre - 2);
+        sig.sed = clamp(sig.sed - 2);
+      }
       xpGanado = 4;
       msg = sig.durmiendo
         ? `💤 ${sig.nombre} se acurruca a dormir en su nido de paja.`
         : `☀️ ¡Buenos días, ${sig.nombre}!`;
     } else if (accionId === 'musica') {
-      sig.alegria = clamp(sig.alegria + 22);
+      sig.alegria = hayLluvia ? 100 : clamp(sig.alegria + 22);
       sig.energia = clamp(sig.energia + 8);
       sig.durmiendo = false;
       sig.arropado = false;
-      xpGanado = 14;
-      msg = `🎶 ${sig.nombre} mueve la cabecita al ritmo de la flauta de madera.`;
+      xpGanado = hayLluvia ? 28 : 14;
+      msg = hayLluvia
+        ? `⛈️🎶 ¡Doble vínculo! La flauta tranquilizó a ${sig.nombre} en la tormenta.`
+        : `🎶 ${sig.nombre} mueve la cabecita al ritmo de la flauta de madera.`;
     } else if (accionId === 'truco') {
       if (sig.energia < 12) return { ok: false, msg: `${sig.nombre} está cansado para hacer piruetas.` };
-      sig.alegria = clamp(sig.alegria + 26);
-      sig.energia = clamp(sig.energia - 10);
+      sig.alegria = clamp(sig.alegria + 22);
+      sig.energia = clamp(sig.energia - 5);
+      sig.sed = clamp(sig.sed - 3);
       sig.durmiendo = false;
       sig.arropado = false;
-      xpGanado = 18;
+      xpGanado = 16;
       msg = `🤸 ¡${sig.nombre} dio una voltereta y te saludó feliz!`;
     } else if (accionId === 'tesoro') {
       sig.ultimoTesoroFecha = fechaHoy();
       sig.alegria = clamp(sig.alegria + 15);
+      sig.energia = clamp(sig.energia - 4);
+      sig.sed = clamp(sig.sed - 3);
       sig.higiene = clamp(sig.higiene - 10);
       sig.durmiendo = false;
       sig.arropado = false;
@@ -309,8 +403,10 @@ export default function useEstadoTamagotchi(metasRealesCount = 0) {
       sig.alegria = 100;
       sig.durmiendo = false;
       sig.arropado = false;
-      xpGanado = 20;
-      msg = `🌸 ¡${sig.nombre} te dio un gran abrazo de corazón!`;
+      xpGanado = hayLluvia ? 40 : 20;
+      msg = hayLluvia
+        ? `⛈️🌸 ¡Doble vínculo! Tu abrazo le quitó el miedo de la tormenta a ${sig.nombre}.`
+        : `🌸 ¡${sig.nombre} te dio un gran abrazo de corazón!`;
     }
 
     sig.vinculoXp = (sig.vinculoXp || 0) + xpGanado;
@@ -324,6 +420,8 @@ export default function useEstadoTamagotchi(metasRealesCount = 0) {
     return {
       ok: true,
       msg,
+      durmiendo: sig.durmiendo,
+      calmoTormenta: hayLluvia && ['arropar', 'musica', 'abrazo'].includes(accionId),
       hojasGanadas,
       subioNivel: nivelDespues > nivelAntes,
       nuevoNivel: nivelDespues
@@ -338,6 +436,7 @@ export default function useEstadoTamagotchi(metasRealesCount = 0) {
     const sig = {
       ...mActual,
       higiene: 100,
+      energia: clamp(mActual.energia - 3),
       alegria: clamp(mActual.alegria + 12),
       vinculoXp: (mActual.vinculoXp || 0) + 12,
       durmiendo: false,
@@ -369,9 +468,12 @@ export default function useEstadoTamagotchi(metasRealesCount = 0) {
 
     const sig = {
       ...mActual,
-      alegria: clamp(mActual.alegria + 2),
-      energia: clamp(mActual.energia - (mActual.energia > 15 ? 1 : 0)),
-      vinculoXp: (mActual.vinculoXp || 0) + 2,
+      alegria: clamp(mActual.alegria + 5),
+      energia: clamp(mActual.energia - 3),
+      sed: clamp(mActual.sed - 2),
+      hambre: clamp(mActual.hambre - 1),
+      higiene: clamp(mActual.higiene - 2),
+      vinculoXp: (mActual.vinculoXp || 0) + 3,
       recordPelota: Math.max(recordAnterior, pasesSesion),
       totalPasesPelota: (mActual.totalPasesPelota || 0) + 1,
       ultimoUpdate: Date.now()
@@ -388,6 +490,7 @@ export default function useEstadoTamagotchi(metasRealesCount = 0) {
       record: sig.recordPelota,
       nuevoRecord: nuevoRecord && recordAnterior > 0,
       hojasGanadas,
+      sinEnergia: sig.energia < 15,
       subioNivel: nivelDespues > nivelAntes,
       nuevoNivel: nivelDespues
     };
@@ -452,6 +555,42 @@ export default function useEstadoTamagotchi(metasRealesCount = 0) {
     };
   }, [estado.activoId, estado.cofresPendientes, estado.mascotas, persistir]);
 
+  const aplicarEstadoDebug = useCallback((parche) => {
+    persistir((prev) => {
+      if (!prev.activoId || !prev.mascotas[prev.activoId]) return prev;
+      const actual = prev.mascotas[prev.activoId];
+      return {
+        ...prev,
+        mascotas: {
+          ...prev.mascotas,
+          [prev.activoId]: {
+            ...actual,
+            ...parche,
+            ultimoUpdate: Date.now()
+          }
+        }
+      };
+    });
+  }, [persistir]);
+
+  const registrarLimpiezaPiso = useCallback(() => {
+    const mActual = estado.activoId ? estado.mascotas[estado.activoId] : null;
+    if (!mActual) return null;
+    const nivelAntes = obtenerNivelPorXp(mActual.vinculoXp).nivel;
+    const sig = {
+      ...mActual,
+      alegria: clamp(mActual.alegria + 3),
+      vinculoXp: (mActual.vinculoXp || 0) + 4,
+      ultimoUpdate: Date.now()
+    };
+    const nivelDespues = obtenerNivelPorXp(sig.vinculoXp).nivel;
+    persistir((prev) => ({
+      ...prev,
+      mascotas: { ...prev.mascotas, [sig.especieId]: sig }
+    }));
+    return { subioNivel: nivelDespues > nivelAntes, nuevoNivel: nivelDespues };
+  }, [estado.activoId, estado.mascotas, persistir]);
+
   const mascotaActiva = estado.activoId ? estado.mascotas[estado.activoId] || null : null;
 
   return {
@@ -466,6 +605,8 @@ export default function useEstadoTamagotchi(metasRealesCount = 0) {
     finalizarBano,
     registrarPasePelota,
     acortarDescansoConTrivia,
-    reclamarCofreMeta
+    reclamarCofreMeta,
+    aplicarEstadoDebug,
+    registrarLimpiezaPiso
   };
 }

@@ -8,6 +8,14 @@ import {
 
 const LLAVE_ACCESO_BETA_ARCA = 'predicamap_arca_beta_acceso';
 
+function formatearTamano(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1)} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 function leerAccesoBetaGuardado() {
   try {
     const acceso = localStorage.getItem(LLAVE_ACCESO_BETA_ARCA);
@@ -58,7 +66,10 @@ export default function ModalBienvenidaArca({ alEntrar, alCerrar }) {
     descargados: 0,
     porcentaje: 0,
     completo: false,
-    verificando: true
+    verificando: true,
+    bytesDescargados: 0,
+    bytesTotales: 0,
+    bytesFaltantes: 0
   });
   const [descargando, setDescargando] = useState(false);
   const [mensaje, setMensaje] = useState('');
@@ -89,13 +100,23 @@ export default function ModalBienvenidaArca({ alEntrar, alCerrar }) {
     const controller = new AbortController();
     abortRef.current = controller;
 
-    const res = await descargarPaqueteArca(({ completados, total, porcentaje }) => {
+    const res = await descargarPaqueteArca(({
+      completados,
+      total,
+      porcentaje,
+      bytesDescargados,
+      bytesTotales,
+      bytesFaltantes
+    }) => {
       setEstado((prev) => ({
         ...prev,
         descargados: completados,
         total,
         porcentaje,
-        completo: total > 0 && completados === total
+        completo: total > 0 && completados === total,
+        bytesDescargados: bytesDescargados ?? prev.bytesDescargados,
+        bytesTotales: bytesTotales ?? prev.bytesTotales,
+        bytesFaltantes: bytesFaltantes ?? prev.bytesFaltantes
       }));
     }, controller.signal);
 
@@ -189,7 +210,11 @@ export default function ModalBienvenidaArca({ alEntrar, alCerrar }) {
           <div className="bg-[#e7ce9f] border-2 border-[#9e733c] rounded-xl p-3 space-y-2">
             <div className="flex items-center justify-between gap-2 text-xs font-black text-[#4a250a]">
               <span>📦 Paquete gráfico animado (offline)</span>
-              <span>{estado.verificando ? '...' : `${estado.porcentaje}%`}</span>
+              <span className="text-right">
+                {estado.verificando
+                  ? 'Calculando tamaño...'
+                  : `${estado.porcentaje}% · ${estado.bytesTotales ? formatearTamano(estado.bytesTotales) : 'tamaño no disponible'}`}
+              </span>
             </div>
 
             {/* Barra de progreso pixel */}
@@ -204,7 +229,9 @@ export default function ModalBienvenidaArca({ alEntrar, alCerrar }) {
               <span>
                 {estado.completo
                   ? `✓ Completo (${estado.descargados}/${estado.total} sprites en dispositivo)`
-                  : `${estado.descargados} de ${estado.total} sprites guardados`}
+                  : descargando
+                    ? `${formatearTamano(estado.bytesDescargados)} descargados · ${formatearTamano(estado.bytesFaltantes)} faltantes`
+                    : `${estado.descargados} de ${estado.total} sprites guardados · ${estado.bytesTotales ? `peso total: ${formatearTamano(estado.bytesTotales)}` : 'calculando peso...'}`}
               </span>
               {estado.descargados > 0 && !descargando && (
                 <button

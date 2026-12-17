@@ -66,10 +66,22 @@ export async function verificarEstadoPaqueteArca() {
   try {
     const cache = await caches.open(CACHE_SPRITES_ARCA);
     let descargados = 0;
+    let bytesDescargados = 0;
+    let bytesTotales = 0;
+    const pendientes = [];
     for (const url of urls) {
       const match = await cache.match(url);
-      if (match) descargados++;
+      if (match) {
+        descargados++;
+        const blob = await match.blob();
+        bytesDescargados += blob.size;
+        bytesTotales += blob.size;
+      } else {
+        pendientes.push(url);
+      }
     }
+    const tamanosPendientes = await consultarTamanosUrls(pendientes);
+    bytesTotales += tamanosPendientes.bytesTotales;
     const porcentaje = urls.length ? Math.round((descargados / urls.length) * 100) : 100;
     return {
       soportado: true,
@@ -77,11 +89,38 @@ export async function verificarEstadoPaqueteArca() {
       total: urls.length,
       descargados,
       porcentaje,
-      completo: urls.length > 0 && descargados === urls.length
+      completo: urls.length > 0 && descargados === urls.length,
+      bytesDescargados,
+      bytesTotales,
+      bytesFaltantes: Math.max(0, bytesTotales - bytesDescargados)
     };
   } catch {
     return { soportado: false, requiereHttps: false, total: urls.length, descargados: 0, porcentaje: 0, completo: false };
   }
+}
+
+async function consultarTamanosUrls(urls) {
+  let cursor = 0;
+  let bytesTotales = 0;
+  const tamanos = new Map();
+
+  const consultar = async () => {
+    while (cursor < urls.length) {
+      const url = urls[cursor++];
+      try {
+        const resp = await fetch(url, { method: 'HEAD', cache: 'reload' });
+        const longitud = Number(resp.headers.get('content-length'));
+        const bytes = resp.ok && Number.isFinite(longitud) && longitud >= 0 ? longitud : 0;
+        tamanos.set(url, bytes);
+        bytesTotales += bytes;
+      } catch {
+        tamanos.set(url, 0);
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(6, urls.length) }, consultar));
+  return { bytesTotales, tamanos };
 }
 
 export async function descargarPaqueteArca(alProgreso, signal) {
@@ -100,17 +139,30 @@ export async function descargarPaqueteArca(alProgreso, signal) {
   const cache = await caches.open(CACHE_SPRITES_ARCA);
   let completados = 0;
   let errores = 0;
+  let bytesDescargados = 0;
   const pendientes = [];
 
   for (const url of urls) {
-    if (await cache.match(url)) completados++;
-    else pendientes.push(url);
+    const match = await cache.match(url);
+    if (match) {
+      completados++;
+      const blob = await match.blob();
+      bytesDescargados += blob.size;
+    } else {
+      pendientes.push(url);
+    }
   }
+
+  const { bytesTotales: bytesPendientes } = await consultarTamanosUrls(pendientes);
+  const bytesTotales = bytesDescargados + bytesPendientes;
 
   alProgreso?.({
     completados,
     total,
-    porcentaje: total ? Math.round((completados / total) * 100) : 100
+    porcentaje: total ? Math.round((completados / total) * 100) : 100,
+    bytesDescargados,
+    bytesTotales,
+    bytesFaltantes: Math.max(0, bytesTotales - bytesDescargados)
   });
 
   const CONCURRENCIA = 4;
@@ -124,7 +176,37 @@ export async function descargarPaqueteArca(alProgreso, signal) {
         const resp = await fetch(url, { signal, cache: 'reload' });
         const tipo = resp.headers.get('content-type') || '';
         if (resp.ok && tipo.startsWith('image/')) {
-          await cache.put(url, resp.clone());
+          let buffer;
+          if (resp.body) {
+            const lector = resp.body.getReader();
+            const chunks = [];
+            let recibido = 0;
+            while (true) {
+              const { done, value } = await lector.read();
+              if (done) break;
+              chunks.push(value);
+              recibido += value.byteLength;
+              bytesDescargados += value.byteLength;
+              alProgreso?.({
+                completados,
+                total,
+                porcentaje: total ? Math.round((completados / total) * 100) : 100,
+                bytesDescargados,
+                bytesTotales,
+                bytesFaltantes: Math.max(0, bytesTotales - bytesDescargados)
+              });
+            }
+            buffer = new Uint8Array(recibido);
+            let desplazamiento = 0;
+            for (const chunk of chunks) {
+              buffer.set(chunk, desplazamiento);
+              desplazamiento += chunk.byteLength;
+            }
+          } else {
+            buffer = new Uint8Array(await resp.arrayBuffer());
+            bytesDescargados += buffer.byteLength;
+          }
+          await cache.put(url, new Response(buffer, { headers: resp.headers }));
           completados++;
         } else {
           errores++;
@@ -136,7 +218,10 @@ export async function descargarPaqueteArca(alProgreso, signal) {
       alProgreso?.({
         completados,
         total,
-        porcentaje: total ? Math.round((completados / total) * 100) : 100
+        porcentaje: total ? Math.round((completados / total) * 100) : 100,
+        bytesDescargados,
+        bytesTotales,
+        bytesFaltantes: Math.max(0, bytesTotales - bytesDescargados)
       });
     }
   };

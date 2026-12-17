@@ -62,15 +62,16 @@ export function crearControladorMovimiento({ estaciones, areaCaminable, pelota }
             estado.destino = null;
           }
         } else {
-          const enMueble = estado.enEstacionActual === 'banar'
-            || estado.enEstacionActual === 'dormir'
-            || estado.enEstacionActual === 'beber';
-          const estId = ESTACION_POR_ACCION[accionActual];
-          if (estado.enEstacionActual === 'banar' && accionActual !== 'banar' && accionActual !== 'feliz') {
+          if (estado.enEstacionActual === 'banar' && accionActual !== 'banar') {
             sacarDeTinaAlPiso(pos);
           }
+          const enMueble = estado.enEstacionActual === 'banar'
+            || estado.enEstacionActual === 'dormir'
+            || estado.enEstacionActual === 'beber'
+            || estado.enEstacionActual === 'comer';
+          const estId = ESTACION_POR_ACCION[accionActual];
           if (estId && estaciones[estId]) {
-            const debeIr = estId !== 'centro' || enMueble;
+            const debeIr = estId !== 'centro' || enMueble || accionActual === 'abrazo';
             if (debeIr) {
               const est = estaciones[estId];
               estado.destino = estId === 'banar' && est.entrada && estado.enEstacionActual !== 'banar'
@@ -82,7 +83,15 @@ export function crearControladorMovimiento({ estaciones, areaCaminable, pelota }
                   escalaFin: est.escala || 1,
                   estId: 'banar'
                 }
-                : { x: est.x, y: est.y, facingFin: est.facing, escalaFin: est.escala || 1, estId };
+                : accionActual === 'abrazo'
+                  ? {
+                    x: est.x,
+                    y: Math.min(areaCaminable.maxY - 8, est.y + 36),
+                    facingFin: 1,
+                    escalaFin: 1,
+                    estId: 'centro'
+                  }
+                  : { x: est.x, y: est.y, facingFin: est.facing, escalaFin: est.escala || 1, estId };
             }
           } else if (accionActual === 'idle' && enMueble) {
             const dest = estado.enEstacionActual === 'beber'
@@ -132,8 +141,10 @@ export function crearControladorMovimiento({ estaciones, areaCaminable, pelota }
       const dx = estado.destino.x - pos.x;
       const dy = estado.destino.y - pos.y;
       const dist = Math.hypot(dx, dy);
-      corriendo = !estado.destino.esPaseo && dist > 190;
-      const vel = estado.destino.esPaseo ? 95 : (corriendo ? 235 : 175);
+      const decaido = accionActual === 'triste' || accionActual === 'sucio';
+      corriendo = !decaido && !estado.destino.esPaseo && dist > 190;
+      const velBase = estado.destino.esPaseo ? 95 : (corriendo ? 235 : 175);
+      const vel = decaido ? velBase * 0.65 : velBase;
       if (dist <= vel * dt + 2) {
         if (estado.destino.saltarA) {
           pos.x = estado.destino.saltarA.x;
@@ -150,9 +161,16 @@ export function crearControladorMovimiento({ estaciones, areaCaminable, pelota }
         if (Math.abs(dx) > 4) estado.facing = dx < 0 ? -1 : 1;
         pos.x += (dx / dist) * vel * dt;
         pos.y += (dy / dist) * vel * dt;
-        estado.escalaActual += ((estado.destino.escalaFin || 1) - estado.escalaActual) * Math.min(1, dt * 6);
+        const esAjusteSprite = estado.destino.estId === 'beber' || estado.destino.estId === 'comer';
+        const objetivoEscala = (!esAjusteSprite && dist <= 75) ? (estado.destino.escalaFin || 1) : 1;
+        estado.escalaActual += (objetivoEscala - estado.escalaActual) * Math.min(1, dt * 6);
         moviendose = true;
       }
+    }
+    if (!estado.destino && estado.enEstacionActual === 'beber' && accionActual === 'beber' && estaciones.beber) {
+      pos.x = estaciones.beber.x;
+      pos.y = estaciones.beber.y;
+      estado.escalaActual = estaciones.beber.escala || 1;
     }
     return moviendose ? (corriendo ? 'correr' : 'caminar') : accionActual;
   };

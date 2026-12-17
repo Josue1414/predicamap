@@ -1,17 +1,26 @@
 // src/juego/tamagotchi/minijuegoPelota.js
+import { ESCENARIO_TAMAGOTCHI } from './catalogoTamagotchi';
+
 const GRAVEDAD = 980;
-const RADIO_PELOTA = 22;
+const RADIO_PELOTA = 30;
 const REBOTE_SUELO = 0.58;
 const REBOTE_PARED = 0.72;
+const TIEMPO_AVISO_INACTIVO = 12;
+const TIEMPO_LIMITE_INACTIVO = 15;
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
-export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTerminar }) {
+export function crearMinijuegoPelota({ emitir, alAnotarPase, alTerminar }) {
   const limites = {
-    minX: areaCaminable.minX + 18,
-    maxX: areaCaminable.maxX - 18,
-    minY: areaCaminable.minY + 10,
-    maxY: areaCaminable.maxY - 6
+    minY: 380,
+    maxY: 504
+  };
+
+  const minXEnY = (py) => (py < 394 ? 368 : 186);
+
+  const maxXEnY = (py) => {
+    const t = clamp((py - limites.minY) / (limites.maxY - limites.minY), 0, 1);
+    return Math.round(740 + t * (895 - 740));
   };
 
   let activo = false;
@@ -56,7 +65,6 @@ export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTe
       vy = (Math.random() - 0.5) * 70;
     }
     vz = clamp(230 + dist * 0.42, 220, alturaMax);
-    tiempoInactivo = 0;
   };
 
   const iniciar = (animalX, animalY) => {
@@ -73,8 +81,8 @@ export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTe
     avisoCombo = null;
     historialDrag.length = 0;
 
-    x = clamp(animalX > 480 ? animalX - 105 : animalX + 105, limites.minX + 40, limites.maxX - 40);
     y = clamp(Math.max(animalY + 18, 452), limites.minY + 24, limites.maxY - 6);
+    x = clamp(animalX > 480 ? animalX - 105 : animalX + 105, minXEnY(y) + 36, maxXEnY(y) - 36);
     z = 0;
     vx = 0;
     vy = 0;
@@ -91,7 +99,7 @@ export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTe
     historialDrag.length = 0;
   };
 
-  const sobrePelota = (px, py) => Math.hypot(px - x, py - (y - z - RADIO_PELOTA * 0.7)) < 50;
+  const sobrePelota = (px, py) => Math.hypot(px - x, py - (y - z - RADIO_PELOTA * 0.7)) < 64;
 
   const onPointerDown = (p) => {
     if (!activo) return null;
@@ -122,14 +130,17 @@ export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTe
       return 'drag';
     }
 
+    const destY = clamp(p.y, limites.minY, limites.maxY);
+    const minX = minXEnY(destY);
+    const maxX = maxXEnY(destY);
     if (
       (fase === 'esperando' || fase === 'devolviendo')
-      && p.x >= limites.minX - 24 && p.x <= limites.maxX + 24
+      && p.x >= minX - 24 && p.x <= maxX + 24
       && p.y >= limites.minY - 36 && p.y <= limites.maxY + 28
     ) {
-      const destX = clamp(p.x, limites.minX, limites.maxX);
-      const destY = clamp(p.y, limites.minY, limites.maxY);
+      const destX = clamp(p.x, minX, maxX);
       lanzarHacia(destX, destY, 35);
+      tiempoInactivo = 0;
       fase = 'lanzada';
       tiempoFase = 0;
       empujonesRestantes = elegirEmpujonesJuguetones();
@@ -145,8 +156,8 @@ export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTe
   const onPointerMove = (p) => {
     if (!activo || fase !== 'arrastrando') return false;
     const ahora = performance.now();
-    x = clamp(p.x, limites.minX, limites.maxX);
     y = clamp(p.y + 18, limites.minY, limites.maxY);
+    x = clamp(p.x, minXEnY(y), maxXEnY(y));
     z = 32;
     tiempoInactivo = 0;
 
@@ -185,8 +196,9 @@ export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTe
       retrasoReaccion = 0.22;
       cooldownEmpujon = 0.25;
     } else if (modoActivo === 'quitar') {
-      const destX = x > 480 ? limites.minX + 60 : limites.maxX - 60;
-      lanzarHacia(destX, clamp(y, limites.minY + 20, limites.maxY - 12), 20, 300);
+      const destY = clamp(y, limites.minY + 20, limites.maxY - 12);
+      const destX = x > 480 ? minXEnY(destY) + 45 : maxXEnY(destY) - 45;
+      lanzarHacia(destX, destY, 20, 300);
       fase = 'lanzada';
       retrasoReaccion = 0.35;
       cooldownEmpujon = 0.35;
@@ -218,10 +230,21 @@ export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTe
       vy *= friccionAire;
     }
 
-    if (x < limites.minX) { x = limites.minX; vx = Math.abs(vx) * REBOTE_PARED; }
-    if (x > limites.maxX) { x = limites.maxX; vx = -Math.abs(vx) * REBOTE_PARED; }
     if (y < limites.minY) { y = limites.minY; vy = Math.abs(vy) * REBOTE_PARED; }
     if (y > limites.maxY) { y = limites.maxY; vy = -Math.abs(vy) * REBOTE_PARED; }
+
+    const minX = minXEnY(y);
+    const maxX = maxXEnY(y);
+    if (x < minX) {
+      if (y < 394 && x < 342) {
+        y = 394;
+        vy = Math.abs(vy) * REBOTE_PARED;
+      } else {
+        x = minX;
+        vx = Math.abs(vx) * REBOTE_PARED;
+      }
+    }
+    if (x > maxX) { x = maxX; vx = -Math.abs(vx) * REBOTE_PARED; }
 
     rot += (vx * dt) / RADIO_PELOTA;
   };
@@ -259,9 +282,9 @@ export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTe
         return { destino: { x, y, esPelota: true }, animForzada: null, facingForzado: mirarPelota };
       }
       tiempoInactivo += dt;
-      if (!mantenerActivo && tiempoInactivo > 20) {
+      if (tiempoInactivo >= TIEMPO_LIMITE_INACTIVO) {
         detener();
-        alTerminar?.();
+        alTerminar?.('inactividad');
         return null;
       }
       return {
@@ -280,6 +303,15 @@ export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTe
     }
 
     if (fase === 'lanzada') {
+      if (modo === 'quitar') {
+        tiempoInactivo += dt;
+        if (tiempoInactivo >= TIEMPO_LIMITE_INACTIVO) {
+          detener();
+          alTerminar?.('inactividad');
+          return null;
+        }
+      }
+
       if (retrasoReaccion > 0) {
         return {
           destino: null,
@@ -288,15 +320,15 @@ export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTe
         };
       }
 
-      if (cooldownEmpujon <= 0 && dist < 54 && z < 56) {
+      if (cooldownEmpujon <= 0 && dist < 62 && z < 64) {
         // Empujón juguetón: la bota hacia otro lado y la sigue persiguiendo unos segundos
         if (modo === 'quitar' || empujonesRestantes > 0) {
           if (modo !== 'quitar') empujonesRestantes -= 1;
           cooldownEmpujon = modo === 'quitar' ? 0.58 : 0.45;
-          const reboteX = x > 480
-            ? limites.minX + 35 + Math.random() * 170
-            : limites.maxX - 35 - Math.random() * 170;
           const reboteY = limites.minY + 16 + Math.random() * (limites.maxY - limites.minY - 26);
+          const reboteX = x > 480
+            ? minXEnY(reboteY) + 25 + Math.random() * 180
+            : maxXEnY(reboteY) - 25 - Math.random() * 180;
           lanzarHacia(reboteX, reboteY, 25, 340);
           emitir?.(x, y - 20, 'brillo', 5);
 
@@ -363,9 +395,9 @@ export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTe
     const drawY = y - z - RADIO_PELOTA * 0.72;
 
     ctx.save();
-    ctx.fillStyle = `rgba(26, 14, 6, ${(0.34 * factorAltura).toFixed(2)})`;
+    ctx.fillStyle = `rgba(26, 14, 6, ${(0.36 * factorAltura).toFixed(2)})`;
     ctx.beginPath();
-    ctx.ellipse(x, y + 2, RADIO_PELOTA * 0.95 * factorAltura, 7 * factorAltura, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 3, RADIO_PELOTA * 0.95 * factorAltura, 9 * factorAltura, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -392,6 +424,8 @@ export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTe
       ctx.restore();
     }
 
+    const colActiva = ESCENARIO_TAMAGOTCHI.regaloCol.pelota_cuerda ?? colPelota ?? 1;
+
     ctx.save();
     ctx.translate(x, drawY);
     ctx.rotate(rot);
@@ -399,10 +433,10 @@ export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTe
       const fw = hojaRegalos.img.naturalWidth / 4;
       const fh = hojaRegalos.img.naturalHeight;
       const tam = RADIO_PELOTA * 2.25;
-      ctx.drawImage(hojaRegalos.img, colPelota * fw, 0, fw, fh, -tam / 2, -tam / 2, tam, tam);
+      ctx.drawImage(hojaRegalos.img, colActiva * fw, 0, fw, fh, -tam / 2, -tam / 2, tam, tam);
     } else {
-      ctx.fillStyle = '#c79548';
-      ctx.strokeStyle = '#4a2b14';
+      ctx.fillStyle = colActiva === 3 ? '#2563eb' : '#dc2626';
+      ctx.strokeStyle = '#2b1608';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(0, 0, RADIO_PELOTA, 0, Math.PI * 2);
@@ -410,6 +444,20 @@ export function crearMinijuegoPelota({ areaCaminable, emitir, alAnotarPase, alTe
       ctx.stroke();
     }
     ctx.restore();
+
+    if (tiempoInactivo >= TIEMPO_AVISO_INACTIVO && fase !== 'arrastrando') {
+      const restantes = Math.max(1, Math.ceil(TIEMPO_LIMITE_INACTIVO - tiempoInactivo));
+      const flotar = Math.sin(pulso * 7) * 3;
+      ctx.save();
+      ctx.font = '900 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#241208';
+      ctx.lineWidth = 4;
+      ctx.strokeText(`? (${restantes}s)`, x, drawY - RADIO_PELOTA - 14 + flotar);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText(`? (${restantes}s)`, x, drawY - RADIO_PELOTA - 14 + flotar);
+      ctx.restore();
+    }
 
     if (avisoCombo) {
       ctx.save();

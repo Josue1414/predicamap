@@ -9,9 +9,12 @@ import {
 import { crearMinijuegoPelota } from './minijuegoPelota';
 import { dibujarAnimal } from './EscenarioCompanero/dibujadorAnimal';
 import {
+  dibujarAguaBebedero,
   dibujarAguaTina,
   dibujarAtmosferaFrontal,
   dibujarCieloExterior,
+  dibujarComidaComedero,
+  dibujarDesordenPiso,
   dibujarFondoCalado,
   dibujarHazVentana
 } from './EscenarioCompanero/dibujadoresAmbiente';
@@ -67,10 +70,18 @@ export default function EscenarioCompanero({
     let rafId = 0;
     let arrastrando = false;
     let ultimoFroteTs = 0;
+    let nivelAguaVisual = null;
+    let nivelComidaVisual = null;
+    let llenandoAgua = false;
+    let llenandoComida = false;
+    let timerParticulaLlenado = 0;
 
     cargarImagenCache(ESCENARIO_TAMAGOTCHI.fondoUrl);
     cargarImagenCache(ESCENARIO_TAMAGOTCHI.propsAlimentos.url);
     cargarImagenCache(ESCENARIO_TAMAGOTCHI.propsRegalos.url);
+    if (ESCENARIO_TAMAGOTCHI.propsDesorden?.url) {
+      cargarImagenCache(ESCENARIO_TAMAGOTCHI.propsDesorden.url);
+    }
     if (ESCENARIO_TAMAGOTCHI.usarSpriteAgua && ESCENARIO_TAMAGOTCHI.propsAgua?.url) {
       cargarImagenCache(ESCENARIO_TAMAGOTCHI.propsAgua.url);
     }
@@ -100,7 +111,7 @@ export default function EscenarioCompanero({
       areaCaminable,
       emitir,
       alAnotarPase: (pases, tipo) => stateRef.current.alAnotarPasePelota?.(pases, tipo),
-      alTerminar: () => stateRef.current.alTerminarJuegoPelota?.()
+      alTerminar: (motivo) => stateRef.current.alTerminarJuegoPelota?.(motivo)
     });
     const movimiento = crearControladorMovimiento({ estaciones, areaCaminable, pelota });
 
@@ -204,85 +215,7 @@ export default function EscenarioCompanero({
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('pointercancel', onPointerUp);
 
-    const dibujarAguaBebedero = (atm, accion) => {
-      const bebiendo = accion === 'beber';
-      if (ESCENARIO_TAMAGOTCHI.usarSpriteAgua && ESCENARIO_TAMAGOTCHI.propsAgua?.url) {
-        const cfg = ESCENARIO_TAMAGOTCHI.propsAgua;
-        const sprite = cargarImagenCache(cfg.url);
-        if (imgLista(sprite) && layout.aguaSpritePos) {
-          const col = Math.floor(tiempo * (bebiendo ? 7 : 3)) % cfg.cols;
-          const fw = sprite.img.naturalWidth / cfg.cols;
-          const fh = sprite.img.naturalHeight / cfg.rows;
-          const p = layout.aguaSpritePos;
-          ctx.save();
-          ctx.globalAlpha = atm.oscuridad > 0.6 ? 0.78 : 0.94;
-          ctx.drawImage(sprite.img, col * fw, 0, fw, fh, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h);
-          ctx.restore();
-          return;
-        }
-        reportarError(sprite, cfg.url);
-      }
-      if (!layout.aguaPoligono) return;
-      const pts = layout.aguaPoligono;
-      let cx = 0; let cy = 0;
-      let minX = Infinity; let maxX = -Infinity;
-      let minY = Infinity; let maxY = -Infinity;
-      pts.forEach(([px, py]) => {
-        cx += px; cy += py;
-        minX = Math.min(minX, px); maxX = Math.max(maxX, px);
-        minY = Math.min(minY, py); maxY = Math.max(maxY, py);
-      });
-      cx /= pts.length; cy /= pts.length;
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-      ctx.closePath();
-      const grad = ctx.createLinearGradient(minX, minY, maxX, maxY);
-      if (atm.oscuridad >= 0.72) {
-        grad.addColorStop(0, 'rgba(30,64,110,0.88)');
-        grad.addColorStop(0.55, 'rgba(56,114,168,0.86)');
-        grad.addColorStop(1, 'rgba(22,48,86,0.92)');
-      } else if (atm.atardecer > 0.25) {
-        grad.addColorStop(0, 'rgba(84,152,186,0.86)');
-        grad.addColorStop(0.5, 'rgba(214,178,152,0.84)');
-        grad.addColorStop(1, 'rgba(58,126,160,0.90)');
-      } else {
-        grad.addColorStop(0, 'rgba(72,168,206,0.88)');
-        grad.addColorStop(0.5, 'rgba(138,214,236,0.90)');
-        grad.addColorStop(1, 'rgba(56,146,186,0.92)');
-      }
-      ctx.fillStyle = grad;
-      ctx.fill();
-      ctx.clip();
-      ctx.strokeStyle = 'rgba(24,54,72,0.48)';
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      const fase = (tiempo * (bebiendo ? 2.6 : 0.75)) % 1;
-      for (let i = 0; i < (bebiendo ? 3 : 2); i++) {
-        const p = (fase + i / (bebiendo ? 3 : 2)) % 1;
-        const rx = (bebiendo ? 7 : 5) + p * (bebiendo ? 30 : 22);
-        ctx.strokeStyle = `rgba(235,250,255,${((1 - p) * (bebiendo ? 0.70 : 0.40)).toFixed(2)})`;
-        ctx.lineWidth = 1.6;
-        ctx.save();
-        ctx.translate(cx + (bebiendo ? 12 : 0), cy + (bebiendo ? -2 : 0));
-        ctx.rotate(-0.36);
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx, rx * 0.28, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-      ctx.strokeStyle = 'rgba(255,255,245,0.42)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(cx - 28, cy + 10);
-      ctx.lineTo(cx + 12, cy - 5);
-      ctx.stroke();
-      ctx.restore();
-    };
-
     const dibujarProps = (m, accion, atm, manjarActivo) => {
-      dibujarAguaBebedero(atm, accion);
       dibujarAguaTina(
         ctx,
         layout,
@@ -290,38 +223,15 @@ export default function EscenarioCompanero({
         tiempo,
         accion === 'banar' || movimiento.estado.enEstacionActual === 'banar'
       );
+      dibujarAguaBebedero(ctx, layout, atm, tiempo, nivelAguaVisual ?? (m?.aguaPlato ?? 100), llenandoAgua);
+      dibujarComidaComedero(ctx, layout, m, manjarActivo, nivelComidaVisual ?? (m?.comidaPlato ?? 100), llenandoComida);
+      dibujarDesordenPiso(ctx, tiempo);
 
       const regalos = m?.regalos || [];
       const hojaAlimentos = cargarImagenCache(ESCENARIO_TAMAGOTCHI.propsAlimentos.url);
       const hojaRegalos = cargarImagenCache(ESCENARIO_TAMAGOTCHI.propsRegalos.url);
       reportarError(hojaAlimentos, ESCENARIO_TAMAGOTCHI.propsAlimentos.url);
       reportarError(hojaRegalos, ESCENARIO_TAMAGOTCHI.propsRegalos.url);
-
-      const mostrarComida = accion === 'comer' || (m && m.hambre > 45);
-      if (mostrarComida && imgLista(hojaAlimentos)) {
-        const col = manjarActivo
-          ? ESCENARIO_TAMAGOTCHI.alimentoColPorEspecie.manjar
-          : (ESCENARIO_TAMAGOTCHI.alimentoColPorEspecie[m?.especieId]
-            ?? ESCENARIO_TAMAGOTCHI.alimentoColPorEspecie.default);
-        const fw = hojaAlimentos.img.naturalWidth / ESCENARIO_TAMAGOTCHI.propsAlimentos.cols;
-        const fh = hojaAlimentos.img.naturalHeight;
-        const c = estaciones.comer;
-        ctx.save();
-        if (layout.comidaClip) {
-          ctx.beginPath();
-          ctx.moveTo(layout.comidaClip[0][0], layout.comidaClip[0][1]);
-          for (let i = 1; i < layout.comidaClip.length; i++) {
-            ctx.lineTo(layout.comidaClip[i][0], layout.comidaClip[i][1]);
-          }
-          ctx.closePath();
-          ctx.clip();
-        }
-        ctx.translate(c.propX, c.propY);
-        if (c.propRot) ctx.rotate(c.propRot);
-        if (c.propFlipX && col === 0) ctx.scale(-1, 1);
-        ctx.drawImage(hojaAlimentos.img, col * fw, 0, fw, fh, -c.propW / 2, -c.propH / 2, c.propW, c.propH);
-        ctx.restore();
-      }
 
       if (imgLista(hojaRegalos)) {
         const fw = hojaRegalos.img.naturalWidth / ESCENARIO_TAMAGOTCHI.propsRegalos.cols;
@@ -379,6 +289,34 @@ export default function EscenarioCompanero({
           Boolean(m.durmiendo),
           stateRef.current.modoPelota
         );
+        const metaAgua = m.aguaPlato ?? 100;
+        const metaComida = m.comidaPlato ?? 100;
+        if (nivelAguaVisual === null) nivelAguaVisual = metaAgua;
+        if (nivelComidaVisual === null) nivelComidaVisual = metaComida;
+
+        llenandoAgua = nivelAguaVisual < metaAgua - 0.5;
+        llenandoComida = nivelComidaVisual < metaComida - 0.5;
+
+        if (nivelAguaVisual < metaAgua) {
+          nivelAguaVisual = Math.min(metaAgua, nivelAguaVisual + dt * 55);
+        } else if (nivelAguaVisual > metaAgua) {
+          nivelAguaVisual = Math.max(metaAgua, nivelAguaVisual - dt * 110);
+        }
+
+        if (nivelComidaVisual < metaComida) {
+          nivelComidaVisual = Math.min(metaComida, nivelComidaVisual + dt * 55);
+        } else if (nivelComidaVisual > metaComida) {
+          nivelComidaVisual = Math.max(metaComida, nivelComidaVisual - dt * 110);
+        }
+
+        timerParticulaLlenado += dt;
+        if (timerParticulaLlenado >= 0.14) {
+          timerParticulaLlenado = 0;
+          if (llenandoComida && estaciones.comer) {
+            emitir(estaciones.comer.propX, estaciones.comer.propY - 10, 'brillo', 2);
+          }
+        }
+
         dibujarProps(m, accionRender, atm, manjar);
 
         if (accionRender !== ultimaAccionRender) {
@@ -416,7 +354,7 @@ export default function EscenarioCompanero({
         animTimer += dt;
         if (animTimer >= vel) {
           animTimer = 0;
-          frameIdx = (frameIdx + 1) % 4;
+          frameIdx += 1;
         }
       }
 
